@@ -18,7 +18,7 @@ mkdir -p "$out"
 git tag --list "$tag" --format='%(contents)' > "$out/notes.md"
 test -s "$out/notes.md"
 git archive --format=tar.gz --prefix="$name/" -o "$out/$name.tar.gz" HEAD -- \
-    build.zig build.zig.zon src examples docs LICENSE README.md
+    build.zig build.zig.zon src include examples docs LICENSE README.md
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 tar -xzf "$out/$name.tar.gz" -C "$tmp"

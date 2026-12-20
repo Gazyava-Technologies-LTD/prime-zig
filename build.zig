@@ -3,6 +3,30 @@ const std = @import("std");
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    const lib = b.addLibrary(.{
+        .name = "prime",
+        .linkage = .static,
+        .use_llvm = true,
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/bindings.zig"),
+            .link_libc = true,
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    lib.bundle_compiler_rt = true;
+    const c_lib = b.step("c-lib", "Install the static C library and header");
+    c_lib.dependOn(&b.addInstallArtifact(lib, .{}).step);
+    c_lib.dependOn(&b.addInstallHeaderFile(b.path("include/prime.h"), "prime.h").step);
+    const c_test = b.addExecutable(.{
+        .name = "c-test",
+        .root_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true }),
+    });
+    c_test.root_module.addIncludePath(b.path("include"));
+    c_test.root_module.addCSourceFile(.{ .file = b.path("examples/test.c"), .flags = &.{ "-std=c11", "-UNDEBUG" } });
+    c_test.root_module.linkLibrary(lib);
+    b.step("test-c", "Check the C ABI").dependOn(&b.addRunArtifact(c_test).step);
+
     const primes = b.addModule("prime", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
