@@ -655,3 +655,45 @@ test "batch preserves order, duplicates and the output on error" {
     try isPrimeBatch(&values, &results);
     for (values, results) |n, result| try std.testing.expectEqual(isPrime(n), result);
 }
+
+/// Returns an inclusive, bit-packed lookup table for 0..limit. Out-of-range
+/// queries return false. Use primeIterator for bounds above 4096.
+pub fn primeTable(comptime limit: usize) Table(limit) {
+    return comptime blk: {
+        @setEvalBranchQuota(100_000);
+        var table: Table(limit) = .{};
+        var p: usize = 2;
+        while (p <= limit) : (p += 1) {
+            if (table.composite[p / 8] & (@as(u8, 1) << @intCast(p % 8)) != 0) continue;
+            var multiple = p * p;
+            while (multiple <= limit) : (multiple += p) {
+                table.composite[multiple / 8] |= @as(u8, 1) << @intCast(multiple % 8);
+            }
+        }
+        break :blk table;
+    };
+}
+
+fn Table(comptime limit: usize) type {
+    if (limit > 4096) @compileError("primeTable limit exceeds 4096, use primeIterator at runtime");
+    return struct {
+        composite: [limit / 8 + 1]u8 = @splat(0),
+
+        /// Returns false outside [2, limit].
+        pub fn isPrime(self: *const @This(), value: anytype) bool {
+            const n: u128 = @as(Input(@TypeOf(value)), value);
+            if (n < 2 or n > limit) return false;
+            const i: usize = @intCast(n);
+            return self.composite[i / 8] & (@as(u8, 1) << @intCast(i % 8)) == 0;
+        }
+    };
+}
+
+test "bounded tables include the upper endpoint" {
+    const table = primeTable(4096);
+    try std.testing.expectEqual(513, @sizeOf(@TypeOf(table)));
+    for (0..4097) |n| try std.testing.expectEqual(isPrime(n), table.isPrime(n));
+    try std.testing.expect(!table.isPrime(4099));
+    try std.testing.expect(!primeTable(0).isPrime(0));
+    try std.testing.expect(comptime primeTable(7).isPrime(7));
+}
