@@ -2,6 +2,6 @@
     .name = .prime,
     .version = "0.0.1",
     .minimum_zig_version = "0.17.1",
-    .paths = .{ "build.zig", "build.zig.zon", "src", "include", "examples", "docs", "LICENSE", "README.md" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "include", "web", "examples", "docs", "LICENSE", "README.md" },
     .fingerprint = 0x544b0f57ef51d083,
 }

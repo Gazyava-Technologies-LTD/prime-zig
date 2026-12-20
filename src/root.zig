@@ -139,9 +139,22 @@ pub fn isProbPrime(value: anytype, rounds: usize) bool {
     if (@inComptime() or rounds == 0) return isPrime(n);
     if (trialDivision(n)) |result| return result;
 
+    if (@import("builtin").os.tag == .freestanding and @import("builtin").cpu.arch == .wasm32) {
+        const Host = struct {
+            extern "env" fn random_bytes(ptr: [*]u8, len: usize) void;
+            fn fill(_: *@This(), bytes: []u8) void {
+                random_bytes(bytes.ptr, bytes.len);
+            }
+        };
+        var host: Host = .{};
+        return probableRounds(n, rounds, std.Random.init(&host, Host.fill));
+    }
     var threaded: std.Io.Threaded = .init_single_threaded;
     const source: std.Random.IoSource = .{ .io = threaded.io() };
-    const random = source.interface();
+    return probableRounds(n, rounds, source.interface());
+}
+
+fn probableRounds(n: u128, rounds: usize, random: std.Random) bool {
     if (n <= std.math.maxInt(u32)) return randomRounds(Montgomery(u32).init(@intCast(n)), rounds, random);
     if (n <= std.math.maxInt(u64)) return randomRounds(Montgomery(u64).init(@intCast(n)), rounds, random);
     return randomRounds(Montgomery(u128).init(n), rounds, random);

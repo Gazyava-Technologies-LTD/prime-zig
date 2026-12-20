@@ -65,7 +65,25 @@ export fn prime_sum(a: *const Number, b: *const Number, out: *[4]u64) void {
         sum >>= 64;
     }
 }
-export fn prime_count_parallel(a: *const Number, b: *const Number, workers: usize, out: *Number) c_int {
+comptime {
+    if (@import("builtin").cpu.arch == .wasm32) {
+        @export(&scratch, .{ .name = "scratch" });
+        @export(&iterator_storage, .{ .name = "iterator_storage" });
+    } else {
+        @export(&prime_count_parallel, .{ .name = "prime_count_parallel" });
+    }
+}
+
+var buffer: [4096 + 256]u8 align(16) = undefined;
+var iterator: Iter = undefined;
+fn scratch() callconv(.c) [*]u8 {
+    return &buffer;
+}
+fn iterator_storage() callconv(.c) *Iter {
+    return &iterator;
+}
+
+fn prime_count_parallel(a: *const Number, b: *const Number, workers: usize, out: *Number) callconv(.c) c_int {
     return out.put(prime.primeCountParallel(a.get(), b.get(), workers) catch |err| switch (err) {
         error.InvalidWorkerCount => return 3,
         else => return 4,

@@ -3,6 +3,20 @@ const std = @import("std");
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    const wasm = b.addExecutable(.{
+        .name = "prime",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/bindings.zig"),
+            .target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding }),
+            .optimize = .small,
+        }),
+    });
+    wasm.entry = .disabled;
+    wasm.rdynamic = true;
+    const web = b.step("wasm", "Build the freestanding module and ES wrapper");
+    web.dependOn(&b.addInstallFile(wasm.getEmittedBin(), "wasm/prime.wasm").step);
+    web.dependOn(&b.addInstallFile(b.path("web/prime.mjs"), "wasm/prime.mjs").step);
+
     const lib = b.addLibrary(.{
         .name = "prime",
         .linkage = .static,
