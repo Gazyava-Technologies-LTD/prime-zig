@@ -1,36 +1,55 @@
-//! Exact primality testing and prime searches for unsigned 128-bit integers.
+//! Exact primality testing and prime searches for unsigned integers up to u128.
 const std = @import("std");
-const Montgomery = @import("montgomery.zig");
+const Montgomery = @import("montgomery.zig").Montgomery;
 
-const bases = [_]u128{ 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37 };
+const bases = [_]u32{ 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37 };
 
 // Smallest composite passing Miller–Rabin for every base above.
 // Sorenson & Webster, Theorem 1.1, https://arxiv.org/abs/1509.00864
 const first_pseudoprime = 318_665_857_834_031_151_167_461;
 
+fn Input(comptime T: type) type {
+    if (T == comptime_int) return u128;
+    if (@typeInfo(T) == .int) {
+        const info = @typeInfo(T).int;
+        if (info.signedness == .unsigned and info.bits <= 128) return T;
+    }
+    @compileError("expected an unsigned integer up to u128, found " ++ @typeName(T));
+}
+
 /// Returns true exactly when n is prime. Uses no allocator or randomness.
 /// For large primes the running time depends on the factors of n - 1.
-pub fn isPrime(n: u128) bool {
+pub fn isPrime(value: anytype) bool {
+    const n: Input(@TypeOf(value)) = value;
+    if (trialDivision(n)) |result| return result;
+
+    // The first composite passing the first five bases is 2,152,302,898,747
+    // (https://oeis.org/A014233), so five suffice throughout u32.
+    if (n <= std.math.maxInt(u32)) return passesBases(Montgomery(u32).init(@intCast(n)), bases[0..5]);
+    if (n <= std.math.maxInt(u64)) return passesBases(Montgomery(u64).init(@intCast(n)), &bases);
+
+    const mod = Montgomery(u128).init(n);
+    if (!passesBases(mod, &bases)) return false;
+    return n < first_pseudoprime or pocklington(mod);
+}
+
+fn trialDivision(n: u128) ?bool {
     if (n < 2) return false;
     for (bases) |p| {
         if (n % p == 0) return n == p;
         if (n < p * p) return true;
     }
 
-    const mod = Montgomery.init(n);
-    const s: u7 = @intCast(@ctz(n - 1));
-    const d = (n - 1) >> s;
-    for (bases) |base| {
-        if (!millerRabin(mod, base, d, s)) return false;
-    }
-    return n < first_pseudoprime or pocklington(mod);
+    return null;
 }
 
 /// Returns the least prime strictly greater than n, or null if none fits.
-pub fn nextPrime(n: u128) ?u128 {
-    if (n < 2) return 2;
-    var candidate = n;
-    while (candidate < std.math.maxInt(u128)) {
+pub fn nextPrime(n: anytype) ?Input(@TypeOf(n)) {
+    const T = Input(@TypeOf(n));
+    if (@bitSizeOf(T) < 2) return null;
+    var candidate: T = n;
+    if (candidate < 2) return 2;
+    while (candidate < std.math.maxInt(T)) {
         candidate = (candidate + 1) | 1;
         if (isPrime(candidate)) return candidate;
     }
@@ -38,16 +57,28 @@ pub fn nextPrime(n: u128) ?u128 {
 }
 
 /// Returns the greatest prime strictly less than n, or null if n <= 2.
-pub fn prevPrime(n: u128) ?u128 {
-    if (n <= 2) return null;
-    if (n == 3) return 2;
-    var candidate = (n - 2) | 1;
+pub fn prevPrime(n: anytype) ?Input(@TypeOf(n)) {
+    const T = Input(@TypeOf(n));
+    if (@bitSizeOf(T) < 2) return null;
+    var candidate: T = n;
+    if (candidate <= 2) return null;
+    if (candidate == 3) return 2;
+    candidate = (candidate - 2) | 1;
     while (!isPrime(candidate)) candidate -= 2;
     return candidate;
 }
 
-// n - 1 = d * 2^s with d odd.
-fn millerRabin(mod: Montgomery, base: u128, d: u128, s: u7) bool {
+fn passesBases(mod: anytype, witnesses: []const u32) bool {
+    for (witnesses) |base| {
+        if (!millerRabin(mod, base)) return false;
+    }
+    return true;
+}
+
+fn millerRabin(mod: anytype, base: @TypeOf(mod.n)) bool {
+    // n - 1 = d * 2^s with d odd.
+    const s: std.math.Log2Int(@TypeOf(mod.n)) = @intCast(@ctz(mod.n - 1));
+    const d = (mod.n - 1) >> s;
     const minus_one = mod.n - mod.one;
     var x = mod.pow(mod.encode(base), d);
     if (x == mod.one or x == minus_one) return true;
@@ -62,7 +93,7 @@ fn millerRabin(mod: Montgomery, base: u128, d: u128, s: u7) bool {
 // Pocklington's theorem: each certified prime power in n - 1 divides
 // p - 1 for every prime divisor p of n. Once their product F exceeds
 // the remaining cofactor, F^2 >= n, so n cannot have a small divisor.
-fn pocklington(mod: Montgomery) bool {
+fn pocklington(mod: Montgomery(u128)) bool {
     const n = mod.n;
     var remaining = n - 1;
     while (remaining >= (n - 1) / remaining) {
@@ -100,7 +131,7 @@ fn difference(a: u128, b: u128) u128 {
 // Pollard's rho with Brent's power-of-two checkpoints. Try one odd
 // divisor per batch as well, so even repeated bad cycles make progress.
 fn splitOddComposite(n: u128) u128 {
-    const mod = Montgomery.init(n);
+    const mod = Montgomery(u128).init(n);
     var trial: u128 = 3;
     var c = mod.one;
     restart: while (true) : (c = mod.add(c, mod.one)) {
@@ -199,4 +230,31 @@ test "prime searches stop at the u128 boundary" {
     try std.testing.expectEqual(@as(?u128, largest), nextPrime(largest - 1));
     try std.testing.expect(nextPrime(largest) == null);
     try std.testing.expect(nextPrime(max) == null);
+}
+
+test "typed searches preserve the input type and stop at its maximum" {
+    inline for (.{ u8, u16, u32, u64, u128 }, .{ 251, 65_521, (1 << 32) - 5, (1 << 64) - 59, (1 << 128) - 159 }) |T, largest| {
+        const max: T = std.math.maxInt(T);
+        const p: T = largest;
+        try std.testing.expect(@TypeOf(nextPrime(p)) == ?T);
+        try std.testing.expect(@TypeOf(prevPrime(p)) == ?T);
+        try std.testing.expect(isPrime(p));
+        try std.testing.expect(!isPrime(max));
+        try std.testing.expectEqual(p, prevPrime(max).?);
+        try std.testing.expectEqual(p, nextPrime(p - 1).?);
+        try std.testing.expect(nextPrime(p) == null);
+        try std.testing.expect(nextPrime(max) == null);
+    }
+    try std.testing.expect(@TypeOf(nextPrime(251)) == ?u128);
+    try std.testing.expectEqual(257, nextPrime(251).?);
+}
+
+test "nonstandard unsigned integer widths" {
+    try std.testing.expect(!isPrime(@as(u1, 1)));
+    try std.testing.expect(nextPrime(@as(u1, 0)) == null);
+    try std.testing.expect(prevPrime(@as(u1, 1)) == null);
+    try std.testing.expectEqual(@as(?u2, 3), nextPrime(@as(u2, 2)));
+    try std.testing.expectEqual(@as(?u2, 2), prevPrime(@as(u2, 3)));
+    try std.testing.expectEqual(@as(?u7, 127), nextPrime(@as(u7, 120)));
+    try std.testing.expect(isPrime(@as(u65, (1 << 64) + 13)));
 }

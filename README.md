@@ -2,12 +2,14 @@
 
 A Zig 0.15.2 library for exact primality testing and prime searches.
 It needs no allocator, random source, or external dependencies.
+The input type `T` can be any unsigned integer up to `u128`. Searches preserve
+that type. Integer literals default to `u128`.
 
 | Function | Result |
 | --- | --- |
-| `isPrime(n: u128) bool` | Whether `n` is prime. Both 0 and 1 return `false`. |
-| `nextPrime(n: u128) ?u128` | The smallest prime greater than `n`, or `null` if none fits. |
-| `prevPrime(n: u128) ?u128` | The largest prime less than `n`, or `null` when `n <= 2`. |
+| `isPrime(n: T) bool` | Whether `n` is prime. Both 0 and 1 return `false`. |
+| `nextPrime(n: T) ?T` | The smallest prime greater than `n`, or `null` if none fits. |
+| `prevPrime(n: T) ?T` | The largest prime less than `n`, or `null` when `n <= 2`. |
 
 ```zig
 const std = @import("std");
@@ -18,6 +20,8 @@ test "check a u128" {
     try std.testing.expect(!prime.isPrime((1 << 128) - 1));
     try std.testing.expectEqual(@as(?u128, 101), prime.nextPrime(97));
     try std.testing.expectEqual(@as(?u128, 89), prime.prevPrime(97));
+    try std.testing.expect(prime.nextPrime(@as(u8, 251)) == null);
+    try std.testing.expectEqual(@as(?u128, 257), prime.nextPrime(251));
 }
 ```
 
@@ -40,7 +44,10 @@ exe.root_module.addImport("prime", prime.module("prime"));
 
 ## How it works
 
-Small prime divisors are checked first. Below 318,665,857,834,031,151,167,461,
+Small prime divisors are checked first. The checker uses 32-, 64-, or
+128-bit arithmetic according to the value of the input. For values that
+fit in `u32`, [five prime bases suffice](https://oeis.org/A014233).
+Below 318,665,857,834,031,151,167,461,
 Miller–Rabin with the first 12 prime bases is conclusive
 ([Sorenson and Webster, Theorem 1.1](https://arxiv.org/abs/1509.00864)).
 
