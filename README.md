@@ -60,6 +60,7 @@ width. Untyped integer literals default to `u128`.
 | `nextPrime(n: T) ?T` | The smallest prime **greater than** `n`, or `null` if none fits. |
 | `prevPrime(n: T) ?T` | The largest prime **less than** `n`, or `null` when `n <= 2`. |
 | `primeIterator(start, end)` | An ascending iterator over primes in the inclusive range. |
+| `primeCount(start, end)` | The number of primes in that same range, or zero for a reversed range. |
 
 ## Use cases
 
@@ -72,6 +73,7 @@ owns a fixed buffer, so it needs no allocator or cleanup.
 
 ```zig
 test "list primes from 11 through 19" {
+    try std.testing.expectEqual(4, prime.primeCount(11, 19));
     var it = prime.primeIterator(11, 19);
     for ([_]u128{ 11, 13, 17, 19 }) |p| {
         try std.testing.expectEqual(p, it.next().?);

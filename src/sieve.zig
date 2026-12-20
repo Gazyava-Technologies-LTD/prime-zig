@@ -41,6 +41,22 @@ pub fn init(start: u128, end: u128) Sieve {
     };
 }
 
+pub fn count(start: u128, end: u128) u128 {
+    var sieve = init(start, end);
+    var total: u128 = @intFromBool(sieve.two);
+    sieve.two = false;
+    // A fully sieved window can be counted a word at a time. Leave the
+    // first window crossing the u32 bound to next() for exact checks.
+    while (sieve.pending) |low| {
+        if (@min(end, low +| (2 * capacity - 2)) > std.math.maxInt(u32)) break;
+        sieve.refill(low);
+        for (sieve.words[0..sieve.used]) |word| total += @popCount(word);
+        sieve.index = sieve.used;
+    }
+    while (sieve.next() != null) total += 1;
+    return total;
+}
+
 pub fn next(self: *Sieve) ?u128 {
     if (self.two) {
         self.two = false;

@@ -1,6 +1,7 @@
 //! Primality tests and prime searches for unsigned integers up to u128.
 const std = @import("std");
 const Montgomery = @import("montgomery.zig").Montgomery;
+const Sieve = @import("sieve.zig");
 
 const bases = [_]u32{ 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37 };
 
@@ -93,12 +94,18 @@ pub fn primeIterator(start: anytype, end: anytype) PrimeIterator(Input(@TypeOf(s
 
 pub fn PrimeIterator(comptime T: type) type {
     return struct {
-        sieve: @import("sieve.zig"),
+        sieve: Sieve,
 
         pub fn next(self: *@This()) ?T {
             return @intCast(self.sieve.next() orelse return null);
         }
     };
+}
+
+/// Counts the primes in [start, end]. Reversed ranges contain zero primes.
+pub fn primeCount(start: anytype, end: anytype) Input(@TypeOf(start, end)) {
+    const T = Input(@TypeOf(start, end));
+    return @intCast(Sieve.count(@as(T, start), @as(T, end)));
 }
 
 fn passesBases(mod: anytype, witnesses: []const u32) bool {
@@ -356,4 +363,22 @@ test "large ranges reject unsieved composites and stop at maxInt" {
     var top = primeIterator(largest, std.math.maxInt(u128));
     try std.testing.expectEqual(largest, top.next().?);
     try std.testing.expect(top.next() == null);
+}
+
+test "counts include both endpoints and span multiple segments" {
+    try std.testing.expectEqual(0, primeCount(2, 1));
+    try std.testing.expectEqual(0, primeCount(0, 1));
+    try std.testing.expectEqual(1, primeCount(2, 2));
+    try std.testing.expectEqual(1, primeCount(97, 97));
+    try std.testing.expectEqual(4, primeCount(11, 19));
+    try std.testing.expectEqual(@as(u8, 54), primeCount(@as(u8, 0), 255));
+    try std.testing.expectEqual(78_498, primeCount(0, 1_000_000));
+    try std.testing.expectEqual(1, primeCount((1 << 128) - 159, std.math.maxInt(u128)));
+}
+
+test "counts agree with exact checks across the u32 limit" {
+    const start = (1 << 32) - 200;
+    var expected: u64 = 0;
+    for (0..400) |i| expected += @intFromBool(isPrime(@as(u64, start) + i));
+    try std.testing.expectEqual(expected, primeCount(start, start + 399));
 }
