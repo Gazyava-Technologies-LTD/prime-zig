@@ -178,7 +178,8 @@ need no randomness.
 ## Development
 
 ```sh
-zig fmt --check build.zig build.zig.zon src
+zig fmt --check build.zig build.zig.zon src examples
+zig build bench
 zig build test
 zig build test -Doptimize=safe
 zig build test -Doptimize=fast
