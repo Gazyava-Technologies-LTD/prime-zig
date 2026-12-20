@@ -45,4 +45,9 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
     }));
     b.step("bench", "Benchmark prime queries in fast mode").dependOn(&b.addRunArtifact(bench).step);
+
+    const check = b.step("check", "Type-check the tests, demo and benchmarks");
+    check.dependOn(&tests.step);
+    check.dependOn(&demo.step);
+    check.dependOn(&bench.step);
 }

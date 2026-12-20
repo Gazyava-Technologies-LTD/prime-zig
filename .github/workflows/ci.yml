@@ -2,8 +2,10 @@ name: CI
 
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -21,12 +23,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: ${{ runner.os == 'Linux' && '0' || '1' }}
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.1
+      - name: Check earlier commits in this push or pull request
+        if: runner.os == 'Linux' && (github.event_name == 'push' || github.event_name == 'pull_request')
+        env:
+          BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: bash .github/check-commits.sh
       - name: Check formatting
         if: runner.os == 'Linux'
         run: zig fmt --check build.zig build.zig.zon src examples
+      - name: Type-check the library, tests and examples
+        run: zig build check -j1
+      - name: Generate the API reference
+        if: runner.os == 'Linux'
+        run: zig build docs -j1
       - name: Test in debug mode
         run: zig build test --summary all
       - name: Test with optimizations and safety checks

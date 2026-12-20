@@ -27,7 +27,9 @@ Open [the prime module](http://127.0.0.1:8000/#prime) in a browser. Keep the ser
 
 ## Native builds
 
-[GitHub Actions](https://github.com/Gazyava-Technologies-LTD/prime-zig/actions/workflows/ci.yml) runs the tests in debug and safe modes and runs the demo on each platform. Linux also checks formatting and runs a bounded fuzz test.
+[GitHub Actions](https://github.com/Gazyava-Technologies-LTD/prime-zig/actions/workflows/ci.yml) checks pushes to every branch and pull requests. Each platform builds the library and examples, runs the tests in debug and safe modes, and runs the demo. Linux also checks formatting, generates the API reference and runs a bounded fuzz test.
+
+For a batch of commits, Linux checks formatting and runs tests on each earlier revision without a `[skip ci]` marker. The full matrix checks the tip. Run `zig build check -j1` locally to compile the tests, demo and benchmarks without running them.
 
 | Platform | Architecture | Runner |
 | --- | --- | --- |
