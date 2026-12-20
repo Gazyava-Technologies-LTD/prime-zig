@@ -92,6 +92,7 @@ jobs:
           path: comparison.json
 
   reports:
+    needs: performance
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -112,13 +113,20 @@ jobs:
           cmake -S kcov-43 -B build -DCMAKE_BUILD_TYPE=Debug
           cmake --build build -j2
           echo "$RUNNER_TEMP/build/src" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: comparison
       - name: Collect source coverage and GMP comparisons
         run: |
           zig build coverage -j1
           zig build bench-gmp -j1 -- --json > zig-out/gmp.json
+      - name: Verify the interactive site and add reports
+        run: |
+          zig build site -j1
+          node web/site-test.mjs
+          python3 scripts/site-reports.py comparison.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports
-          path: |
-            zig-out/coverage/
-            zig-out/gmp.json
+          name: prime-site
+          path: zig-out/site/
+          if-no-files-found: error
