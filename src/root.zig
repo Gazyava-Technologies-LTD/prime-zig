@@ -84,6 +84,23 @@ pub fn prevPrime(n: anytype) ?Input(@TypeOf(n)) {
     return candidate;
 }
 
+/// Iterates over primes in [start, end] in ascending order. Reversed
+/// ranges are empty. The iterator owns its buffer and needs no deinit.
+pub fn primeIterator(start: anytype, end: anytype) PrimeIterator(Input(@TypeOf(start, end))) {
+    const T = Input(@TypeOf(start, end));
+    return .{ .sieve = .init(@as(T, start), @as(T, end)) };
+}
+
+pub fn PrimeIterator(comptime T: type) type {
+    return struct {
+        sieve: @import("sieve.zig"),
+
+        pub fn next(self: *@This()) ?T {
+            return @intCast(self.sieve.next() orelse return null);
+        }
+    };
+}
+
 fn passesBases(mod: anytype, witnesses: []const u32) bool {
     for (witnesses) |base| {
         if (!millerRabin(mod, base)) return false;
@@ -306,4 +323,37 @@ test "seeded random rounds reject strong pseudoprimes" {
     try std.testing.expect(!randomRounds(Montgomery(u32).init(3_215_031_751), 16, random));
     try std.testing.expect(!randomRounds(Montgomery(u64).init(3_825_123_056_546_413_051), 16, random));
     try std.testing.expect(!randomRounds(Montgomery(u128).init(first_pseudoprime), 16, random));
+}
+
+test "inclusive prime ranges, empty ranges and repeated exhaustion" {
+    var it = primeIterator(@as(u8, 2), 13);
+    try std.testing.expect(@TypeOf(it.next()) == ?u8);
+    for ([_]u8{ 2, 3, 5, 7, 11, 13 }) |p| try std.testing.expectEqual(p, it.next().?);
+    try std.testing.expect(it.next() == null);
+    try std.testing.expect(it.next() == null);
+    var reversed = primeIterator(13, 2);
+    try std.testing.expect(reversed.next() == null);
+    var one = primeIterator(97, 97);
+    try std.testing.expectEqual(97, one.next().?);
+    try std.testing.expect(one.next() == null);
+    var tiny = primeIterator(@as(u1, 0), @as(u1, 1));
+    try std.testing.expect(tiny.next() == null);
+}
+
+test "iterator agrees with exact checks across segment boundaries" {
+    var it = primeIterator(98, 70_000);
+    for (98..70_001) |n| {
+        if (isPrime(n)) try std.testing.expectEqual(n, it.next().?);
+    }
+    try std.testing.expect(it.next() == null);
+}
+
+test "large ranges reject unsieved composites and stop at maxInt" {
+    const square = 65_537 * 65_537;
+    var composite = primeIterator(square, square);
+    try std.testing.expect(composite.next() == null);
+    const largest = (1 << 128) - 159;
+    var top = primeIterator(largest, std.math.maxInt(u128));
+    try std.testing.expectEqual(largest, top.next().?);
+    try std.testing.expect(top.next() == null);
 }

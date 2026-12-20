@@ -59,10 +59,30 @@ width. Untyped integer literals default to `u128`.
 | `isProbPrime(n: T, rounds: usize) bool` | `true` means probably prime. Zero rounds calls `isPrime`. |
 | `nextPrime(n: T) ?T` | The smallest prime **greater than** `n`, or `null` if none fits. |
 | `prevPrime(n: T) ?T` | The largest prime **less than** `n`, or `null` when `n <= 2`. |
+| `primeIterator(start, end)` | An ascending iterator over primes in the inclusive range. |
 
 ## Use cases
 
 The following examples use the same imports as the first test.
+
+### List primes in a range
+
+Both endpoints are included. Reversed ranges are empty. The iterator
+owns a fixed buffer, so it needs no allocator or cleanup.
+
+```zig
+test "list primes from 11 through 19" {
+    var it = prime.primeIterator(11, 19);
+    for ([_]u128{ 11, 13, 17, 19 }) |p| {
+        try std.testing.expectEqual(p, it.next().?);
+    }
+    try std.testing.expect(it.next() == null);
+}
+```
+
+The segmented sieve uses a 4 KiB table of base candidates and a 2 KiB
+window covering up to 32,768 integers. Above the `u32` range, it calls
+`isPrime` on surviving candidates to keep results exact.
 
 ### Choose a prime table size
 
