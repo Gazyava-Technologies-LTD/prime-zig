@@ -22,7 +22,15 @@ git archive --format=tar.gz --prefix="$name/" -o "$out/$name.tar.gz" HEAD -- \
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 tar -xzf "$out/$name.tar.gz" -C "$tmp"
-(cd "$tmp/$name" && zig build test -j1)
+(
+    cd "$tmp/$name"
+    zig build test -j1
+    zig build c-lib test-c -j1
+    zig build wasm -j1
+    node web/test.mjs
+    zig build site -j1
+    test -s zig-out/site/api/main.wasm
+)
 
 zig build docs -j1
 for asset in index.html main.js main.wasm sources.tar; do
@@ -31,3 +39,4 @@ done
 tar -czf "$out/$name-docs.tar.gz" -C zig-out docs
 cd "$out"
 sha256sum "$name.tar.gz" "$name-docs.tar.gz" > SHA256SUMS
+sha256sum --check SHA256SUMS
