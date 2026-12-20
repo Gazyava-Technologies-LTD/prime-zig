@@ -90,3 +90,35 @@ jobs:
         with:
           name: comparison
           path: comparison.json
+
+  reports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - name: Install report dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgmp-dev libdw-dev libelf-dev libcurl4-openssl-dev binutils-dev libiberty-dev
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://codeload.github.com/SimonKagstrom/kcov/tar.gz/refs/tags/v43 -o kcov.tar.gz
+          echo "4cbba86af11f72de0c7514e09d59c7927ed25df7cebdad087f6d3623213b95bf  kcov.tar.gz" | sha256sum -c
+          tar xzf kcov.tar.gz
+          cmake -S kcov-43 -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build -j2
+          echo "$RUNNER_TEMP/build/src" >> "$GITHUB_PATH"
+      - name: Collect source coverage and GMP comparisons
+        run: |
+          zig build coverage -j1
+          zig build bench-gmp -j1 -- --json > zig-out/gmp.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            zig-out/coverage/
+            zig-out/gmp.json

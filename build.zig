@@ -51,6 +51,18 @@ pub fn build(b: *std.Build) void {
     const run_tests = b.addRunArtifact(tests);
     const test_step = b.step("test", "Run library and demo tests");
     test_step.dependOn(&run_tests.step);
+    const coverage = b.addSystemCommand(&.{"python3"});
+    coverage.addFileArg(b.path("scripts/coverage.py"));
+    const report = coverage.addOutputDirectoryArg("coverage");
+    // kcov needs LLVM line information for the test executable.
+    coverage.addArtifactArg(b.addTest(.{ .root_module = primes, .use_llvm = true }));
+    coverage.addArtifactArg(c_test);
+    const install_report = b.addInstallDirectory(.{
+        .source_dir = report,
+        .install_dir = .prefix,
+        .install_subdir = "coverage",
+    });
+    b.step("coverage", "Collect Linux source coverage with kcov").dependOn(&install_report.step);
 
     const api = b.addObject(.{ .name = "prime", .root_module = primes });
     const docs = b.addInstallDirectory(.{
