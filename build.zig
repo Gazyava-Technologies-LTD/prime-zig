@@ -49,7 +49,8 @@ pub fn build(b: *std.Build) void {
 
     const tests = b.addTest(.{ .root_module = primes });
     const run_tests = b.addRunArtifact(tests);
-    b.step("test", "Run the primality tests").dependOn(&run_tests.step);
+    const test_step = b.step("test", "Run library and demo tests");
+    test_step.dependOn(&run_tests.step);
 
     const api = b.addObject(.{ .name = "prime", .root_module = primes });
     const docs = b.addInstallDirectory(.{
@@ -68,7 +69,11 @@ pub fn build(b: *std.Build) void {
         }),
     });
     demo.root_module.addImport("prime", primes);
-    b.step("demo", "Show primes and twin pairs through 100").dependOn(&b.addRunArtifact(demo).step);
+    const run_demo = b.addRunArtifact(demo);
+    run_demo.addPassthruArgs();
+    b.step("demo", "Show primes, twins or an Ulam spiral").dependOn(&run_demo.step);
+    const demo_tests = b.addTest(.{ .root_module = demo.root_module });
+    test_step.dependOn(&b.addRunArtifact(demo_tests).step);
 
     // Let this private copy inherit fast mode from the benchmark.
     const bench = b.addExecutable(.{
