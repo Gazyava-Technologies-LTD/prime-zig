@@ -697,3 +697,59 @@ test "bounded tables include the upper endpoint" {
     try std.testing.expect(!primeTable(0).isPrime(0));
     try std.testing.expect(comptime primeTable(7).isPrime(7));
 }
+
+const CountJob = struct {
+    low: u128,
+    high: u128,
+    result: u128 = 0,
+
+    fn run(self: *CountJob) void {
+        self.result = Sieve.count(self.low, self.high);
+    }
+};
+
+/// Counts an inclusive range with 1..32 workers, including the calling thread.
+/// Uses the sequential sieve below two full segments. All started threads
+/// are joined even when the OS refuses another worker.
+pub fn primeCountParallel(start: anytype, end: anytype, workers: usize) !Input(@TypeOf(start, end)) {
+    const T = Input(@TypeOf(start, end));
+    const first: u128 = @as(T, start);
+    const last: u128 = @as(T, end);
+    if (workers == 0 or workers > 32) return error.InvalidWorkerCount;
+    const n: usize = @intCast(@min(workers, ((last -| first) +| 1) / 32768));
+    if (n < 2 or @import("builtin").single_threaded) return primeCount(start, end);
+
+    var jobs: [32]CountJob = undefined;
+    var threads: [31]std.Thread = undefined;
+    var started: usize = 0;
+    var total: u128 = 0;
+    {
+        defer for (threads[0..started]) |thread| thread.join();
+        // Divide the distance, avoiding last + 1 at the u128 boundary.
+        const width = (last - first) / n;
+        var low = first;
+        for (jobs[0..n], 0..) |*job, i| {
+            job.* = .{ .low = low, .high = if (i + 1 == n) last else low + width - 1 };
+            if (i + 1 == n) {
+                job.run();
+            } else {
+                threads[i] = try std.Thread.spawn(.{}, CountJob.run, .{job});
+                started += 1;
+                low += width;
+            }
+        }
+    }
+    for (jobs[0..n]) |job| total += job.result;
+    return @intCast(total);
+}
+
+test "parallel counting partitions endpoints exactly once" {
+    for ([_]usize{ 1, 2, 3, 5, 32 }) |workers| {
+        try std.testing.expectEqual(78_498, try primeCountParallel(0, 1_000_000, workers));
+        try std.testing.expectEqual(primeCount(17, 100_037), try primeCountParallel(17, 100_037, workers));
+        try std.testing.expectEqual(0, try primeCountParallel(10, 1, workers));
+        try std.testing.expectEqual(4, try primeCountParallel(@as(u8, 1), 10, workers));
+    }
+    try std.testing.expectError(error.InvalidWorkerCount, primeCountParallel(1, 2, 0));
+    try std.testing.expectError(error.InvalidWorkerCount, primeCountParallel(1, 2, 33));
+}
