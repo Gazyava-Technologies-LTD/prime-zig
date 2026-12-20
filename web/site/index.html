@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>prime-zig · Prime numbers for Zig</title>
+  <meta name="description" content="Check unsigned 128-bit integers, count ranges and explore an Ulam spiral with prime-zig.">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><span aria-hidden="true">▰</span> prime-zig</a>
+  <nav><a href="#install">Install</a><a href="api/#prime">Search API ↗</a><a href="#benchmarks">Benchmarks</a><a href="https://github.com/Gazyava-Technologies-LTD/prime-zig">GitHub ↗</a></nav>
+</header>
+<main>
+  <section class="intro">
+    <div class="palette" aria-hidden="true"></div>
+    <p class="meta">v0.1.0 &nbsp; / &nbsp; Zig 0.17.1</p>
+    <h1>Prime numbers for Zig</h1>
+    <p>Test integers through <code>u128</code>, find neighboring primes and scan ranges without a heap allocator.</p>
+  </section>
+  <form id="check">
+    <fieldset>
+      <legend>isPrime</legend>
+      <label for="number">Check a decimal integer through <span style="white-space:nowrap">2¹²⁸ − 1</span></label>
+      <div class="row"><input id="number" name="n" inputmode="numeric" maxlength="39" required value="170141183460469231731687303715884105727"><button>Check</button></div>
+      <output aria-live="polite"></output>
+      <small>Exact proofs can take time. Each query runs in a separate worker for up to 30 seconds.</small>
+    </fieldset>
+  </form>
+  <div class="columns">
+    <section>
+      <h2>Ulam spiral</h2>
+      <p>Start at 1 in the center. Step right, then turn counterclockwise. Each mint square marks a prime.</p>
+      <form id="spiral">
+        <div class="row"><label for="size">Width</label><input id="size" name="size" type="range" min="3" max="501" step="2" value="41"><b id="width">41</b><button>Draw</button></div>
+        <img id="plot" alt="Ulam spiral of prime numbers">
+        <div class="row"><output aria-live="polite"></output><a id="download" hidden download="ulam.svg">Save SVG ↓</a></div>
+      </form>
+    </section>
+    <section>
+      <h2>Range queries</h2>
+      <p>Both endpoints count. Try up to ten million integers at a time within <code>u32</code>.</p>
+      <form id="range">
+        <fieldset>
+          <legend>primeCount</legend>
+          <div class="row"><label>From<input name="n" inputmode="numeric" value="1" maxlength="10" required></label><label>Through<input name="end" inputmode="numeric" value="1000000" maxlength="10" required></label></div>
+          <button>Count primes</button>
+          <output aria-live="polite"></output>
+        </fieldset>
+      </form>
+      <form id="neighbors">
+        <fieldset>
+          <legend>prevPrime · nextPrime</legend>
+          <label for="around">Find the closest primes strictly below and above</label>
+          <div class="row"><input id="around" name="n" inputmode="numeric" value="1000" maxlength="39" required><button>Find</button></div>
+          <output aria-live="polite"></output>
+        </fieldset>
+      </form>
+    </section>
+  </div>
+  <section id="install">
+    <h2>Use prime-zig</h2>
+    <p>Choose a language for a checkout of the library. <a href="api/#prime">Search the Zig reference</a> for signatures and return values.</p>
+    <div id="languages"><button aria-pressed="true">Zig</button><button aria-pressed="false">C</button><button aria-pressed="false">JavaScript</button></div>
+    <article>
+      <p>Add <code>.prime = .{ .path = "../prime-zig" },</code> to the dependencies in <code>build.zig.zon</code>. In <code>build.zig</code>, connect your executable.</p>
+      <pre><code>const dep = b.dependency("prime", .{ .target = target, .optimize = optimize });
+exe.root_module.addImport("prime", dep.module("prime"));</code></pre>
+      <pre><code>const prime = @import("prime");
+const count = prime.primeCount(1, 1_000_000); // 78,498</code></pre>
+    </article>
+    <article hidden>
+      <p>Build the static library and compile the provided C11 example on Linux.</p>
+      <pre><code>zig build c-lib
+cc -std=c11 -Izig-out/include examples/prime.c zig-out/lib/libprime.a -pthread -o primes
+./primes</code></pre>
+      <p><a href="prime.h" download>Download prime.h</a> for the caller-owned iterator and status codes.</p>
+    </article>
+    <article hidden>
+      <p>Run <code>zig build wasm</code> or download <a href="prime.mjs" download>prime.mjs</a> and <a href="prime.wasm" download>prime.wasm</a> into <code>zig-out/wasm/</code>. Use a browser module over HTTP or Node.js with Web Crypto.</p>
+      <pre><code>import { loadPrime } from "./zig-out/wasm/prime.mjs";
+const prime = await loadPrime();
+console.log(prime.nextPrime(1000n)); // 1009n</code></pre>
+    </article>
+  </section>
+  <section id="benchmarks">
+    <h2>Benchmarks</h2>
+    <p>Median nanoseconds per call across seven timed samples after warmup. Lower is faster. Compare columns only within a run on the same host.</p>
+    <label>Run <select id="runs"></select></label>
+    <div class="table"><table><thead></thead><tbody></tbody></table></div>
+    <p>GMP probable tests use 16 repetitions. Zig’s <code>isPrime</code> proves primality. <code>isProbPrime</code> runs 16 randomized rounds here. The GMP rows include conversion and cleanup.</p>
+    <a id="raw" href="history.json">Raw samples ↓</a>
+  </section>
+</main>
+<footer>
+  <a href="https://github.com/Gazyava-Technologies-LTD/prime-zig/actions/workflows/ci.yml">CI results ↗</a>
+  <a id="coverage" hidden href="coverage/kcov-merged/"><img alt="Source coverage"> Source report ↗</a>
+  <span>MIT · Gazyava Technologies LTD</span>
+</footer>
+</body>
+</html>

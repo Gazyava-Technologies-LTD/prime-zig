@@ -71,6 +71,20 @@ pub fn build(b: *std.Build) void {
         .install_subdir = "docs",
     });
     b.step("docs", "Generate the API reference in zig-out/docs").dependOn(&docs.step);
+    const site = b.step("site", "Build the interactive documentation in zig-out/site");
+    site.dependOn(&b.addInstallDirectory(.{
+        .source_dir = b.path("web/site"),
+        .install_dir = .prefix,
+        .install_subdir = "site",
+    }).step);
+    site.dependOn(&b.addInstallDirectory(.{
+        .source_dir = api.getEmittedDocs(),
+        .install_dir = .prefix,
+        .install_subdir = "site/api",
+    }).step);
+    site.dependOn(&b.addInstallFile(wasm.getEmittedBin(), "site/prime.wasm").step);
+    site.dependOn(&b.addInstallFile(b.path("web/prime.mjs"), "site/prime.mjs").step);
+    site.dependOn(&b.addInstallFile(b.path("include/prime.h"), "site/prime.h").step);
 
     const demo = b.addExecutable(.{
         .name = "prime-demo",
