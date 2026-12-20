@@ -9,6 +9,10 @@ const bases = [_]u32{ 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37 };
 // Sorenson & Webster, Theorem 1.1, https://arxiv.org/abs/1509.00864
 const first_pseudoprime = 318_665_857_834_031_151_167_461;
 
+// Allow ordinary constant expressions to run several Miller-Rabin rounds
+// without requiring callers to adjust the compiler's default branch quota.
+const comptime_quota = 50_000;
+
 fn Input(comptime T: type) type {
     if (T == comptime_int) return u128;
     if (@typeInfo(T) == .int) {
@@ -21,6 +25,7 @@ fn Input(comptime T: type) type {
 /// Returns true exactly when n is prime. Uses no allocator or randomness.
 /// For large primes the running time depends on the factors of n - 1.
 pub fn isPrime(value: anytype) bool {
+    if (@inComptime()) @setEvalBranchQuota(comptime_quota);
     const n: Input(@TypeOf(value)) = value;
     if (trialDivision(n)) |result| return result;
 
@@ -43,10 +48,10 @@ pub fn isTwinPrime(value: anytype) bool {
 
 /// Tests primality with random Miller-Rabin bases.
 /// A fixed composite passes with probability at most 4^(-rounds) given
-/// independent uniform bases. Zero rounds requests the exact test.
+/// independent uniform bases. Zero rounds and comptime use the exact test.
 pub fn isProbPrime(value: anytype, rounds: usize) bool {
     const n: Input(@TypeOf(value)) = value;
-    if (rounds == 0) return isPrime(n);
+    if (@inComptime() or rounds == 0) return isPrime(n);
     if (trialDivision(n)) |result| return result;
 
     var threaded: std.Io.Threaded = .init_single_threaded;
@@ -95,6 +100,7 @@ pub fn prevPrime(n: anytype) ?Input(@TypeOf(n)) {
 /// Iterates over primes in [start, end] in ascending order. Reversed
 /// ranges are empty. The iterator owns its buffer and needs no deinit.
 pub fn primeIterator(start: anytype, end: anytype) PrimeIterator(Input(@TypeOf(start, end))) {
+    if (@inComptime()) @setEvalBranchQuota(comptime_quota);
     const T = Input(@TypeOf(start, end));
     return .{ .sieve = .init(@as(T, start), @as(T, end)) };
 }
@@ -111,6 +117,7 @@ pub fn PrimeIterator(comptime T: type) type {
 
 /// Counts the primes in [start, end]. Reversed ranges contain zero primes.
 pub fn primeCount(start: anytype, end: anytype) Input(@TypeOf(start, end)) {
+    if (@inComptime()) @setEvalBranchQuota(comptime_quota);
     const T = Input(@TypeOf(start, end));
     return @intCast(Sieve.count(@as(T, start), @as(T, end)));
 }
@@ -124,6 +131,13 @@ pub fn nthPrime(index: anytype) ?Input(@TypeOf(index)) {
     // At most 2 and the odd numbers from 3 through max can be prime.
     if (left == 0 or left > max / 2 + 1) return null;
     if (left == 1) return 2;
+
+    // At comptime avoid building a base sieve sized for the entire type.
+    if (@inComptime()) {
+        var p: T = 2;
+        while (left > 1) : (left -= 1) p = nextPrime(p) orelse return null;
+        return p;
+    }
 
     var it = primeIterator(@as(T, 2), @as(T, max));
     while (it.next()) |p| {
@@ -429,4 +443,25 @@ test "twin primes include either member and exclude composite inputs" {
     }
     // The partner 5 lies outside u2, but 3 is still a twin prime.
     try std.testing.expect(isTwinPrime(@as(u2, 3)));
+}
+
+test "constant expressions use the public API without a caller quota" {
+    const largest_u64 = comptime isPrime((1 << 64) - 59);
+    const wide = comptime isPrime((7 << 120) + 1);
+    const twin = comptime isTwinPrime(101);
+    const capacity = comptime nextPrime(@as(u16, 4096)).?;
+    const below = comptime prevPrime(capacity).?;
+    const hundredth = comptime nthPrime(100).?;
+    const count = comptime primeCount(2, 541);
+    const probable = comptime isProbPrime(65_521, 16);
+    const first = comptime blk: {
+        var it = primeIterator(100, 120);
+        break :blk it.next().?;
+    };
+    try std.testing.expect(largest_u64 and wide and twin and probable);
+    try std.testing.expectEqual(4099, capacity);
+    try std.testing.expectEqual(4093, below);
+    try std.testing.expectEqual(541, hundredth);
+    try std.testing.expectEqual(100, count);
+    try std.testing.expectEqual(101, first);
 }

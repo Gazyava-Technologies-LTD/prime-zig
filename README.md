@@ -129,6 +129,20 @@ test "choose whether a search may exceed one byte" {
 }
 ```
 
+### Choose a capacity at compile time
+
+```zig
+test "size a fixed array at compile time" {
+    const capacity = comptime prime.nextPrime(@as(u16, 4096)).?;
+    const buckets: [capacity]u8 = @splat(0);
+    try std.testing.expectEqual(4099, buckets.len);
+}
+```
+
+At compile time `isProbPrime` uses the exact check because randomness is
+unavailable. Large proofs and long ranges can exceed the compiler's
+evaluation budget. Run those at runtime.
+
 ### Screen large candidates
 
 Use `isProbPrime` when a small chance of a false positive is acceptable.
