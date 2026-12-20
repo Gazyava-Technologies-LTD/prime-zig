@@ -23,6 +23,9 @@ fn basePrimes(end: u128) Bases {
 }
 
 bases: Bases,
+base_end: u128,
+reverse: bool = false,
+first: u128 = undefined,
 two: bool,
 end: u128,
 pending: ?u128,
@@ -32,13 +35,28 @@ used: usize = 0,
 index: usize = 0,
 
 pub fn init(start: u128, end: u128) Sieve {
-    const first = @max(start, 3) | 1;
-    return .{
+    var self: Sieve = .{
         .bases = basePrimes(end),
-        .two = start <= 2 and end >= 2,
-        .end = end,
-        .pending = if (first <= end) first else null,
+        .base_end = end,
+        .two = false,
+        .end = undefined,
+        .pending = null,
     };
+    self.reset(start, end);
+    return self;
+}
+
+pub fn reset(self: *Sieve, start: u128, end: u128) void {
+    if (end > self.base_end and self.base_end < std.math.maxInt(u32)) {
+        self.bases = basePrimes(end);
+        self.base_end = end;
+    }
+    self.two = start <= 2 and end >= 2;
+    self.first = @max(start, 3) | 1;
+    self.end = end;
+    self.pending = if (self.first > end) null else if (self.reverse) (end - 1) | 1 else self.first;
+    self.index = 0;
+    self.used = 0;
 }
 
 pub fn count(start: u128, end: u128) u128 {
@@ -58,30 +76,43 @@ pub fn count(start: u128, end: u128) u128 {
 }
 
 pub fn next(self: *Sieve) ?u128 {
-    if (self.two) {
+    if (self.two and !self.reverse) {
         self.two = false;
         return 2;
     }
     while (true) {
-        if (self.index == self.used) self.refill(self.pending orelse return null);
-        const word = &self.words[self.index];
+        if (self.index == self.used) {
+            if (self.pending) |edge| {
+                self.refill(edge);
+            } else if (self.two) {
+                self.two = false;
+                return 2;
+            } else return null;
+        }
+        const index = if (self.reverse) self.used - 1 - self.index else self.index;
+        const word = &self.words[index];
         if (word.* == 0) {
             self.index += 1;
             continue;
         }
-        const offset = self.index * 64 + @ctz(word.*);
-        word.* &= word.* - 1;
+        const bit: u6 = @intCast(if (self.reverse) 63 - @clz(word.*) else @ctz(word.*));
+        const offset = index * 64 + bit;
+        word.* &= ~(@as(u64, 1) << bit);
         const n = self.low + 2 * offset;
         if (n <= std.math.maxInt(u32) or isPrime(n)) return n;
     }
 }
 
-fn refill(self: *Sieve, low: u128) void {
+fn refill(self: *Sieve, edge: u128) void {
+    const low = if (self.reverse) @max(self.first, edge -| (2 * capacity - 2)) else edge;
+    const end = if (self.reverse) edge else self.end;
     // Limit the distance before adding it, even when end is maxInt(u128).
-    const len: usize = @intCast(@min(capacity, (self.end - low) / 2 + 1));
+    const len: usize = @intCast(@min(capacity, (end - low) / 2 + 1));
     const high = low + 2 * (len - 1);
     self.low = low;
-    self.pending = if (self.end - high >= 2) high + 2 else null;
+    self.pending = if (self.reverse)
+        (if (low > self.first) low - 2 else null)
+    else if (end - high >= 2) high + 2 else null;
     self.index = 0;
     self.used = (len + 63) / 64;
     @memset(self.words[0..self.used], std.math.maxInt(u64));

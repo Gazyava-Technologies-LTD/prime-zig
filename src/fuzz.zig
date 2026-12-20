@@ -24,6 +24,12 @@ fn checkQueries(_: void, smith: *std.testing.Smith) !void {
     const start = smith.value(u16);
     const end = start +| smith.value(u5);
     var it = prime.primeIterator(start, end);
+    var reverse = prime.reversePrimeIterator(start, end);
+    var expected_sum: u256 = 0;
+    var batch: [2]bool = undefined;
+    try prime.isPrimeBatch(&[_]u16{ start, end }, &batch);
+    try expectEqual(trialPrime(start), batch[0]);
+    try expectEqual(trialPrime(end), batch[1]);
     var count: u16 = 0;
     for (start..@as(u32, end) + 1) |i| {
         const n: u16 = @intCast(i);
@@ -32,9 +38,19 @@ fn checkQueries(_: void, smith: *std.testing.Smith) !void {
         if (expected) {
             try expectEqual(@as(?u16, n), it.next());
             count += 1;
+            expected_sum += n;
         }
     }
+    var high: u32 = @as(u32, end) + 1;
+    while (high > start) {
+        high -= 1;
+        if (trialPrime(high)) try expectEqual(high, reverse.next().?);
+    }
+    try expect(reverse.next() == null);
+    try expectEqual(expected_sum, prime.sumPrimes(start, end));
     try expect(it.next() == null);
+    it.reset(start, start);
+    try expectEqual(trialPrime(start), it.next() != null);
     try expectEqual(count, prime.primeCount(start, end));
     try expectEqual(trialPrime(start) and
         (trialPrime(start -| 2) or trialPrime(@as(u32, start) + 2)), prime.isTwinPrime(start));

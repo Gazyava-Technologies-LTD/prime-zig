@@ -191,11 +191,45 @@ pub fn primeIterator(start: anytype, end: anytype) PrimeIterator(Input(@TypeOf(s
     return .{ .sieve = .init(@as(T, start), @as(T, end)) };
 }
 
+/// Walks [start, end] from the greatest prime down to the least.
+pub fn reversePrimeIterator(start: anytype, end: anytype) PrimeIterator(Input(@TypeOf(start, end))) {
+    var it = primeIterator(start, end);
+    it.sieve.reverse = true;
+    it.reset(start, end);
+    return it;
+}
+
+/// Checks a slice or pointer to an array of unsigned integers in input order.
+/// Dense runs share the segmented sieve. Mismatched lengths leave results intact.
+pub fn isPrimeBatch(values: anytype, results: []bool) error{LengthMismatch}!void {
+    if (values.len != results.len) return error.LengthMismatch;
+    const T = Input(std.meta.Elem(@TypeOf(values)));
+    var i: usize = 0;
+    while (i < values.len) {
+        var end = i + 1;
+        while (end < values.len and values[end - 1] != std.math.maxInt(T) and
+            values[end] == values[end - 1] +| 1) end += 1;
+        if (end - i >= 64) {
+            @memset(results[i..end], false);
+            var it = primeIterator(values[i], values[end - 1]);
+            while (it.next()) |p| results[i + @as(usize, @intCast(p - values[i]))] = true;
+        } else {
+            for (values[i..end], results[i..end]) |n, *result| result.* = isPrime(n);
+        }
+        i = end;
+    }
+}
+
 /// Iterator type returned by `primeIterator`. The two bounds determine
 /// the common unsigned type `T`. Each iterator owns about 6 KiB of buffers.
 pub fn PrimeIterator(comptime T: type) type {
     return struct {
         sieve: Sieve,
+
+        /// Reuses the buffers and traversal direction for a new inclusive range.
+        pub fn reset(self: *@This(), start: T, end: T) void {
+            self.sieve.reset(start, end);
+        }
 
         /// Returns the next prime, or `null` once the range is exhausted.
         pub fn next(self: *@This()) ?T {
@@ -586,4 +620,38 @@ test "prime powers and exact wide sums" {
     const last = (1 << 128) - 159;
     const before = prevPrime(last).?;
     try std.testing.expectEqual(@as(u256, last) + before, sumPrimes(before, last));
+}
+
+test "reverse segments, partial reset, smaller and larger bounds" {
+    var it = reversePrimeIterator(1, 100);
+    try std.testing.expectEqual(97, it.next().?);
+    it.reset(2, 70_000);
+    var n: u32 = 70_000;
+    while (n >= 2) : (n -= 1) {
+        if (isPrime(n)) try std.testing.expectEqual(n, it.next().?);
+    }
+    try std.testing.expect(it.next() == null and it.next() == null);
+    it.reset(3, 2);
+    try std.testing.expect(it.next() == null);
+    it.reset(2, 2);
+    try std.testing.expectEqual(2, it.next().?);
+    it.reset((1 << 128) - 159, std.math.maxInt(u128));
+    try std.testing.expectEqual((1 << 128) - 159, it.next().?);
+    try std.testing.expect(it.next() == null);
+    var asc = primeIterator(2, 100_000);
+    _ = asc.next();
+    asc.reset(7, 10);
+    try std.testing.expectEqual(7, asc.next().?);
+    try std.testing.expect(asc.next() == null);
+}
+
+test "batch preserves order, duplicates and the output on error" {
+    var values: [260]u8 = undefined;
+    for (0..256) |i| values[i] = @intCast(i);
+    values[256..].* = .{ 0, 7, 7, 4 };
+    var results: [values.len]bool = @splat(false);
+    try std.testing.expectError(error.LengthMismatch, isPrimeBatch(&values, results[0..1]));
+    try isPrimeBatch(values[0..0], results[0..0]);
+    try isPrimeBatch(&values, &results);
+    for (values, results) |n, result| try std.testing.expectEqual(isPrime(n), result);
 }
