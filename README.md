@@ -1,80 +1,142 @@
 # prime-zig
 
-A Zig 0.17.1 library for exact and probabilistic primality testing and prime
-searches. It needs no allocator or external dependencies.
-The input type `T` can be any unsigned integer up to `u128`. Searches preserve
-that type. Integer literals default to `u128`.
+[![CI](https://github.com/Gazyava-Technologies-LTD/prime-zig/actions/workflows/ci.yml/badge.svg)](https://github.com/Gazyava-Technologies-LTD/prime-zig/actions/workflows/ci.yml)
+[![Zig 0.17.1](https://img.shields.io/badge/Zig-0.17.1-f7a41d)](https://ziglang.org/download/)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-| Function | Result |
-| --- | --- |
-| `isPrime(n: T) bool` | Whether `n` is prime. Both 0 and 1 return `false`. |
-| `isProbPrime(n: T, rounds: usize) bool` | Whether `n` passes a probabilistic primality test. Zero rounds calls `isPrime`. |
-| `nextPrime(n: T) ?T` | The smallest prime greater than `n`, or `null` if none fits. |
-| `prevPrime(n: T) ?T` | The largest prime less than `n`, or `null` when `n <= 2`. |
+Test unsigned integers for primality and find neighboring primes, all the
+way up to `u128`. The library uses no heap allocator or external dependencies.
+Choose an exact answer with `isPrime` or screen large candidates with
+`isProbPrime`.
 
 ```zig
 const std = @import("std");
 const prime = @import("prime");
 
-test "check a u128" {
-    try std.testing.expect(prime.isPrime((1 << 127) - 1));
-    try std.testing.expect(prime.isProbPrime((1 << 128) - 159, 16));
-    try std.testing.expect(!prime.isPrime((1 << 128) - 1));
-    try std.testing.expectEqual(@as(?u128, 101), prime.nextPrime(97));
-    try std.testing.expectEqual(@as(?u128, 89), prime.prevPrime(97));
-    try std.testing.expect(prime.nextPrime(@as(u8, 251)) == null);
-    try std.testing.expectEqual(@as(?u128, 257), prime.nextPrime(251));
+test "check a Mersenne prime and its neighbors" {
+    const p: u128 = (1 << 127) - 1;
+    try std.testing.expect(prime.isPrime(p));
+    try std.testing.expect(!prime.isPrime(p + 1));
+    try std.testing.expectEqual(p, prime.nextPrime(p - 1).?);
+    try std.testing.expectEqual(p, prime.prevPrime(p + 1).?);
 }
 ```
 
-## Use in another project
+## Install
 
-For a local checkout next to your project, add this entry inside
-`.dependencies` in your `build.zig.zon`.
+From your Zig 0.17.1 project, add the dependency with the package manager.
+
+```sh
+zig fetch --save=prime git+https://github.com/Gazyava-Technologies-LTD/prime-zig.git
+```
+
+For a local checkout, put this entry in the `.dependencies` block of
+`build.zig.zon` instead.
 
 ```zig
 .prime = .{ .path = "../prime-zig" },
 ```
 
-In `build.zig`, import the module into your executable using your existing
-`target` and `optimize` options.
+In `build.zig`, add the import after creating your executable. Use the
+same `target` and `optimize` options as the rest of your project.
 
 ```zig
-const prime = b.dependency("prime", .{ .target = target, .optimize = optimize });
+const prime = b.dependency("prime", .{
+    .target = target,
+    .optimize = optimize,
+});
 exe.root_module.addImport("prime", prime.module("prime"));
 ```
 
-## Choosing a test
+## API
 
-Use `isPrime` for an exact result. Both searches call it, so they also
-return proven primes. None of these functions needs randomness.
+`T` is any unsigned integer type up to 128 bits. Searches preserve its
+width. Untyped integer literals default to `u128`.
 
-Use `isProbPrime` to skip the potentially expensive proof for large
-candidates. After checking small divisors, it draws a fresh Miller–Rabin
-base from `2...n-2` with `std.Random.IoSource` for each round. It stops at
-the first witness that proves the number composite. A prime always passes.
-For a fixed composite and independent uniform bases, the
-[false positive probability](https://cs.uwaterloo.ca/~eblais/cs365/w25/probabilistic)
-is at most `4^(-rounds)`, or `2^-32` for 16 rounds. Passing zero rounds
-selects the exact test.
+| Function | What it returns |
+| --- | --- |
+| `isPrime(n: T) bool` | An exact answer. Both 0 and 1 return `false`. |
+| `isProbPrime(n: T, rounds: usize) bool` | `true` means probably prime. Zero rounds calls `isPrime`. |
+| `nextPrime(n: T) ?T` | The smallest prime **greater than** `n`, or `null` if none fits. |
+| `prevPrime(n: T) ?T` | The largest prime **less than** `n`, or `null` when `n <= 2`. |
 
-## How the exact test works
+## Use cases
 
-Small prime divisors are checked first. The checker uses 32-, 64-, or
-128-bit arithmetic according to the value of the input. For values that
-fit in `u32`, [five prime bases suffice](https://oeis.org/A014233).
-Below 318,665,857,834,031,151,167,461,
-Miller–Rabin with the first 12 prime bases is conclusive
-([Sorenson and Webster, Theorem 1.1](https://arxiv.org/abs/1509.00864)).
+The following examples use the same imports as the first test.
 
-At and above that bound, candidates that pass those checks must also pass
-[a Pocklington primality proof](https://t5k.org/prove/prove3_1.html).
-The checker finds and verifies enough prime factors of `n - 1` to complete
-the proof. This can take seconds or longer for some large primes. Use a
-release build for workloads with many large inputs.
+### Choose a prime table size
 
-## Tests
+For a table with a prime bucket count, use `nextPrime` to grow past the
+current capacity. Use `prevPrime` to stay below a strict upper limit.
 
-Run `zig build test` or `zig build test -Doptimize=fast` from this
-directory. Tests cover a small sieve, strong pseudoprimes, full-width
-arithmetic, and primes and composites near the upper limit.
+```zig
+test "size a table within a budget" {
+    const current: u16 = 1000;
+    const limit: u16 = 1024;
+    try std.testing.expectEqual(1009, prime.nextPrime(current).?);
+    try std.testing.expectEqual(1021, prime.prevPrime(limit).?);
+}
+```
+
+### Handle a fixed-width field
+
+The largest prime in a byte is 251. Widen the input when you want the
+search to continue past the field's limit.
+
+```zig
+test "choose whether a search may exceed one byte" {
+    const field: u8 = 251;
+    try std.testing.expect(prime.nextPrime(field) == null);
+    try std.testing.expectEqual(257, prime.nextPrime(@as(u16, field)).?);
+}
+```
+
+### Screen large candidates
+
+Use `isProbPrime` when a small chance of a false positive is acceptable.
+For an exact result, call `isPrime` directly. It already screens out
+composites before attempting a proof.
+
+```zig
+test "screen a full-width candidate" {
+    const candidate: u128 = (1 << 128) - 159;
+    try std.testing.expect(prime.isProbPrime(candidate, 16));
+}
+```
+
+After trial division, each round samples a Miller–Rabin base from 2 through
+`n - 2`. A prime always passes. For a fixed composite and independent
+uniform bases, the [chance of a false positive](https://cs.uwaterloo.ca/~eblais/cs365/w25/probabilistic)
+is at most `4^(-rounds)`, or `2^-32` for 16 rounds.
+
+## How exact checks work
+
+Both searches call `isPrime`. All three functions are deterministic and
+need no randomness.
+
+1. Check small prime divisors and select 32-, 64-, or 128-bit arithmetic
+   based on the input value.
+2. Run Miller–Rabin with the [first five prime bases](https://oeis.org/A014233)
+   for values that fit in `u32`. For larger inputs the first 12 prime bases
+   are conclusive [below 318,665,857,834,031,151,167,461](https://arxiv.org/abs/1509.00864).
+3. At or above that bound, apply [Pocklington's theorem](https://t5k.org/prove/prove3_1.html)
+   to candidates that pass all 12 checks. Finding enough prime factors of
+   `n - 1` can take seconds or longer for some large primes.
+
+## Development
+
+```sh
+zig fmt --check build.zig build.zig.zon src
+zig build test
+zig build test -Doptimize=safe
+zig build test -Doptimize=fast
+```
+
+[CI](.github/workflows/ci.yml) runs debug and safe tests on Linux x86-64,
+Windows x86-64, macOS arm64, and macOS x86-64. The suite checks all values
+below 10,000 against a sieve and covers strong pseudoprimes, arithmetic
+at full width, and search boundaries.
+
+## License
+
+[MIT](LICENSE) © Gazyava Technologies LTD.
