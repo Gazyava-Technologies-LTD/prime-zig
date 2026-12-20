@@ -14,6 +14,17 @@ zig build bench
 
 [The demo](examples/demo.zig) lays out the numbers from 1 through 100 in rows of ten. A dot marks a nonprime. A star marks a prime with a partner two places away. The final lines show the 100th prime, the primes on either side of 1,000 and a check of the Mersenne prime `2^127 - 1`.
 
+## API reference
+
+Build the searchable reference from the public declarations and serve it locally.
+
+```sh
+zig build docs
+python3 -m http.server 8000 --bind 127.0.0.1 --directory zig-out/docs
+```
+
+Open [the prime module](http://127.0.0.1:8000/#prime) in a browser. Keep the server running while you browse. The viewer fetches WebAssembly and source files over HTTP.
+
 ## Native builds
 
 [GitHub Actions](https://github.com/Gazyava-Technologies-LTD/prime-zig/actions/workflows/ci.yml) runs the tests in debug and safe modes and runs the demo on each platform. Linux also checks formatting and runs a bounded fuzz test.
@@ -30,13 +41,13 @@ zig build bench
 From the directory containing your application's `build.zig.zon`, fetch a pinned revision.
 
 ```sh
-zig fetch --save=prime https://github.com/Gazyava-Technologies-LTD/prime-zig/archive/44ba3a43b674be2a4fd99ab875271146953de53c.tar.gz
+zig fetch --save=prime https://github.com/Gazyava-Technologies-LTD/prime-zig/archive/54874d8cd4c3fc2eaf0e745676aab86ee25be1d7.tar.gz
 ```
 
 If Zig reports `TooManyHttpRedirects`, download the archive first. Keep it with your project while the dependency URL points to the local file.
 
 ```sh
-curl -fL https://github.com/Gazyava-Technologies-LTD/prime-zig/archive/44ba3a43b674be2a4fd99ab875271146953de53c.tar.gz -o prime-zig.tar.gz
+curl -fL https://github.com/Gazyava-Technologies-LTD/prime-zig/archive/54874d8cd4c3fc2eaf0e745676aab86ee25be1d7.tar.gz -o prime-zig.tar.gz
 zig fetch --save=prime ./prime-zig.tar.gz
 ```
 

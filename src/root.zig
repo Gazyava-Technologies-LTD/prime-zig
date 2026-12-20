@@ -1,4 +1,9 @@
-//! Primality tests and prime searches for unsigned integers up to u128.
+//! Test unsigned integers through `u128` and search for primes without a heap allocator.
+//! Untyped integer literals default to `u128`. Searches preserve the input width.
+//!
+//! Use `isPrime` for an exact decision or `isProbPrime` for a randomized screen.
+//! Use `nextPrime` and `prevPrime` to exclude a starting value. For inclusive
+//! ranges use `primeIterator` or `primeCount`.
 const std = @import("std");
 const Montgomery = @import("montgomery.zig").Montgomery;
 const Sieve = @import("sieve.zig");
@@ -22,8 +27,9 @@ fn Input(comptime T: type) type {
     @compileError("expected an unsigned integer up to u128, found " ++ @typeName(T));
 }
 
-/// Returns true exactly when n is prime. Uses no allocator or randomness.
-/// For large primes the running time depends on the factors of n - 1.
+/// Returns true exactly when `value` is prime. Both 0 and 1 return false.
+/// Large candidates may require a proof using factors of `value - 1`.
+/// Run expensive proofs at runtime to avoid the compiler's evaluation limit.
 pub fn isPrime(value: anytype) bool {
     if (@inComptime()) @setEvalBranchQuota(comptime_quota);
     const n: Input(@TypeOf(value)) = value;
@@ -40,6 +46,7 @@ pub fn isPrime(value: anytype) bool {
 }
 
 /// Returns true if the input is prime and has a prime neighbor at distance two.
+/// Both 11 and 13 qualify. The partner may exceed the input type's range.
 pub fn isTwinPrime(value: anytype) bool {
     const n: u128 = @as(Input(@TypeOf(value)), value);
     if (!isPrime(n)) return false;
@@ -47,8 +54,9 @@ pub fn isTwinPrime(value: anytype) bool {
 }
 
 /// Tests primality with random Miller-Rabin bases.
-/// A fixed composite passes with probability at most 4^(-rounds) given
-/// independent uniform bases. Zero rounds and comptime use the exact test.
+/// A fixed composite passes with probability at most `4^(-rounds)` given
+/// independent uniform bases. A prime always passes.
+/// Zero rounds and compile-time calls use `isPrime` instead.
 pub fn isProbPrime(value: anytype, rounds: usize) bool {
     const n: Input(@TypeOf(value)) = value;
     if (@inComptime() or rounds == 0) return isPrime(n);
@@ -72,7 +80,8 @@ fn trialDivision(n: u128) ?bool {
     return null;
 }
 
-/// Returns the least prime strictly greater than n, or null if none fits.
+/// Returns the least prime strictly greater than `n`, or `null` if none fits.
+/// For example, `nextPrime(@as(u8, 251))` returns `null` and `nextPrime(251)` returns 257.
 pub fn nextPrime(n: anytype) ?Input(@TypeOf(n)) {
     const T = Input(@TypeOf(n));
     if (@bitSizeOf(T) < 2) return null;
@@ -85,7 +94,7 @@ pub fn nextPrime(n: anytype) ?Input(@TypeOf(n)) {
     return null;
 }
 
-/// Returns the greatest prime strictly less than n, or null if n <= 2.
+/// Returns the greatest prime strictly less than `n`, or `null` when `n <= 2`.
 pub fn prevPrime(n: anytype) ?Input(@TypeOf(n)) {
     const T = Input(@TypeOf(n));
     if (@bitSizeOf(T) < 2) return null;
@@ -97,7 +106,7 @@ pub fn prevPrime(n: anytype) ?Input(@TypeOf(n)) {
     return candidate;
 }
 
-/// Iterates over primes in [start, end] in ascending order. Reversed
+/// Iterates over primes in `[start, end]` in ascending order. Reversed
 /// ranges are empty. The iterator owns its buffer and needs no deinit.
 pub fn primeIterator(start: anytype, end: anytype) PrimeIterator(Input(@TypeOf(start, end))) {
     if (@inComptime()) @setEvalBranchQuota(comptime_quota);
@@ -105,24 +114,30 @@ pub fn primeIterator(start: anytype, end: anytype) PrimeIterator(Input(@TypeOf(s
     return .{ .sieve = .init(@as(T, start), @as(T, end)) };
 }
 
+/// Iterator type returned by `primeIterator`. The two bounds determine
+/// the common unsigned type `T`. Each iterator owns about 6 KiB of buffers.
 pub fn PrimeIterator(comptime T: type) type {
     return struct {
         sieve: Sieve,
 
+        /// Returns the next prime, or `null` once the range is exhausted.
         pub fn next(self: *@This()) ?T {
             return @intCast(self.sieve.next() orelse return null);
         }
     };
 }
 
-/// Counts the primes in [start, end]. Reversed ranges contain zero primes.
+/// Counts the primes in `[start, end]`. Reversed ranges contain zero primes.
+/// Above the `u32` range the sieve verifies survivors individually.
 pub fn primeCount(start: anytype, end: anytype) Input(@TypeOf(start, end)) {
     if (@inComptime()) @setEvalBranchQuota(comptime_quota);
     const T = Input(@TypeOf(start, end));
     return @intCast(Sieve.count(@as(T, start), @as(T, end)));
 }
 
-/// Returns the one-based nth prime, or null for zero or a result outside T.
+/// Returns the prime at a one-based position, starting with 2. Returns
+/// `null` for index zero or when the prime exceeds the input type's range.
+/// Each call scans from the beginning. Prefer `primeIterator` for a sequence.
 pub fn nthPrime(index: anytype) ?Input(@TypeOf(index)) {
     const T = Input(@TypeOf(index));
     if (@bitSizeOf(T) < 2) return null;

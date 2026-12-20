@@ -13,6 +13,14 @@ pub fn build(b: *std.Build) void {
     const run_tests = b.addRunArtifact(tests);
     b.step("test", "Run the primality tests").dependOn(&run_tests.step);
 
+    const api = b.addObject(.{ .name = "prime", .root_module = primes });
+    const docs = b.addInstallDirectory(.{
+        .source_dir = api.getEmittedDocs(),
+        .install_dir = .prefix,
+        .install_subdir = "docs",
+    });
+    b.step("docs", "Generate the API reference in zig-out/docs").dependOn(&docs.step);
+
     const demo = b.addExecutable(.{
         .name = "prime-demo",
         .root_module = b.createModule(.{
