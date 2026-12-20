@@ -465,3 +465,7 @@ test "constant expressions use the public API without a caller quota" {
     try std.testing.expectEqual(100, count);
     try std.testing.expectEqual(101, first);
 }
+
+test {
+    _ = @import("fuzz.zig");
+}

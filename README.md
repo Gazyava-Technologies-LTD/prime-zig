@@ -182,6 +182,7 @@ zig fmt --check build.zig build.zig.zon src
 zig build test
 zig build test -Doptimize=safe
 zig build test -Doptimize=fast
+zig build test -Doptimize=safe --fuzz=10000 -j1
 ```
 
 [CI](.github/workflows/ci.yml) runs debug and safe tests on Linux x86-64,

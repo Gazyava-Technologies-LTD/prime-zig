@@ -31,3 +31,6 @@ jobs:
         run: zig build test --summary all
       - name: Test with optimizations and safety checks
         run: zig build test -Doptimize=safe --summary all
+      - name: Fuzz range queries and wide products
+        if: runner.os == 'Linux'
+        run: zig build test -Doptimize=safe --fuzz=10000 -j1
