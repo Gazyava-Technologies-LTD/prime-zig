@@ -56,6 +56,7 @@ width. Untyped integer literals default to `u128`.
 | Function | What it returns |
 | --- | --- |
 | `isPrime(n: T) bool` | An exact answer. Both 0 and 1 return `false`. |
+| `isTwinPrime(n: T) bool` | Whether `n` is prime and either `n - 2` or `n + 2` is also prime. |
 | `isProbPrime(n: T, rounds: usize) bool` | `true` means probably prime. Zero rounds calls `isPrime`. |
 | `nextPrime(n: T) ?T` | The smallest prime **greater than** `n`, or `null` if none fits. |
 | `prevPrime(n: T) ?T` | The largest prime **less than** `n`, or `null` when `n <= 2`. |
@@ -75,6 +76,7 @@ owns a fixed buffer, so it needs no allocator or cleanup.
 ```zig
 test "list primes from 11 through 19" {
     try std.testing.expectEqual(4, prime.primeCount(11, 19));
+    try std.testing.expect(prime.isTwinPrime(17)); // 17 and 19 form a pair.
     var it = prime.primeIterator(11, 19);
     for ([_]u128{ 11, 13, 17, 19 }) |p| {
         try std.testing.expectEqual(p, it.next().?);

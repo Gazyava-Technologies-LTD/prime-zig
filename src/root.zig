@@ -34,6 +34,13 @@ pub fn isPrime(value: anytype) bool {
     return n < first_pseudoprime or pocklington(mod);
 }
 
+/// Returns true if the input is prime and has a prime neighbor at distance two.
+pub fn isTwinPrime(value: anytype) bool {
+    const n: u128 = @as(Input(@TypeOf(value)), value);
+    if (!isPrime(n)) return false;
+    return isPrime(n - 2) or (n <= std.math.maxInt(u128) - 2 and isPrime(n + 2));
+}
+
 /// Tests primality with random Miller-Rabin bases.
 /// A fixed composite passes with probability at most 4^(-rounds) given
 /// independent uniform bases. Zero rounds requests the exact test.
@@ -411,4 +418,15 @@ test "one-based prime indices respect the result width" {
     try std.testing.expect(nthPrime(@as(u8, 55)) == null);
     try std.testing.expect(nthPrime(@as(u1, 1)) == null);
     try std.testing.expect(nthPrime(std.math.maxInt(u128)) == null);
+}
+
+test "twin primes include either member and exclude composite inputs" {
+    for ([_]u128{ 3, 5, 7, 11, 13, 17, 19, 101, 103 }) |n| {
+        try std.testing.expect(isTwinPrime(n));
+    }
+    for ([_]u128{ 0, 1, 2, 9, 15, 23, 37, std.math.maxInt(u128) }) |n| {
+        try std.testing.expect(!isTwinPrime(n));
+    }
+    // The partner 5 lies outside u2, but 3 is still a twin prime.
+    try std.testing.expect(isTwinPrime(@as(u2, 3)));
 }
