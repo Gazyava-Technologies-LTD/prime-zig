@@ -44,4 +44,24 @@ int main(void) {
     assert(prime_batch(values, 513, flags, 512) == PRIME_LENGTH);
     assert(!prime_batch(values, 513, flags, 513));
     for (unsigned i = 0; i < 513; ++i) assert(flags[i] == trial(i));
+
+    uint32_t seed = 41;
+    for (unsigned run = 0; run < 64; ++run) {
+        seed = seed * 1664525u + 1013904223u;
+        unsigned start = seed % 65536, len = seed % 514;
+        for (unsigned i = 0; i < len; ++i) values[i] = (prime_u128){start + i};
+        assert(!prime_batch(values, len, flags, len));
+        a.lo = start;
+        b.lo = start + len;
+        prime_iter_reset(&it, &a, &b);
+        for (unsigned i = len + 1; i > 0; --i) {
+            unsigned n = start + i - 1;
+            int expected = trial(n);
+            if (i <= len) assert(flags[i - 1] == expected);
+            if (!expected) continue;
+            assert(prime_iter_next(&it, &out) == PRIME_OK);
+            assert(out.lo == n && !out.hi);
+        }
+        assert(prime_iter_next(&it, &out) == PRIME_NONE);
+    }
 }
