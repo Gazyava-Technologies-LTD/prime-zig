@@ -1,4 +1,5 @@
 //! Each bit represents an odd number. A full segment covers 32,768 integers.
+const pop = @import("popcount.zig");
 const std = @import("std");
 const isPrime = @import("root.zig").isPrime;
 const Sieve = @This();
@@ -68,7 +69,7 @@ pub fn count(start: u128, end: u128) u128 {
     while (sieve.pending) |low| {
         if (@min(end, low +| (2 * capacity - 2)) > std.math.maxInt(u32)) break;
         sieve.refill(low);
-        for (sieve.words[0..sieve.used]) |word| total += @popCount(word);
+        total += pop.count(sieve.words[0..sieve.used], pop.supported);
         sieve.index = sieve.used;
     }
     while (sieve.next() != null) total += 1;
