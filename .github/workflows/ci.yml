@@ -62,3 +62,31 @@ jobs:
       - name: Fuzz range queries and wide products
         if: runner.os == 'Linux'
         run: zig build test -Doptimize=safe --fuzz=10000 -j1
+
+  performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - run: python3 .github/test-regression.py
+      - name: Compare seven samples on the same runner
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            python3 .github/regression.py "$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^)" --release
+          else
+            if ! git rev-parse --verify "${BASE}^{commit}" >/dev/null 2>&1; then BASE=HEAD^; fi
+            python3 .github/regression.py "$BASE"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && hashFiles('comparison.json') != ''
+        with:
+          name: comparison
+          path: comparison.json
