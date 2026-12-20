@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="552" height="482" viewBox="0 0 552 482">
+  <title>prime-zig demo</title>
+  <desc>The first 100 integers with primes in white and twin primes marked with amber stars. The table contains 25 primes.</desc>
+  <rect width="552" height="482" rx="14" fill="#141b25"/>
+  <g font-family="DejaVu Sans Mono, monospace" font-size="17" fill="#eef5fb">
+    <text x="36" y="40" fill="#68d5be">$ <tspan fill="#eef5fb">zig build demo</tspan></text>
+    <path d="M36 60h480 M36 340h480" stroke="#384759"/>
+    <text x="36" y="89" font-weight="bold">Primes from 1 to 100</text>
+    <text x="376" y="89" fill="#ffbc5c">* twin prime</text>
+    <g fill="#75879e" text-anchor="end">
+      <text y="120"><tspan x="60">.</tspan><tspan x="108" fill="#eef5fb">2</tspan><tspan x="167" fill="#ffbc5c">3<tspan dx="1">*</tspan></tspan><tspan x="204">.</tspan><tspan x="263" fill="#ffbc5c">5<tspan dx="1">*</tspan></tspan><tspan x="300">.</tspan><tspan x="359" fill="#ffbc5c">7<tspan dx="1">*</tspan></tspan><tspan x="396">.</tspan><tspan x="444">.</tspan><tspan x="492">.</tspan></text>
+      <text y="142"><tspan x="71" fill="#ffbc5c">11<tspan dx="1">*</tspan></tspan><tspan x="108">.</tspan><tspan x="167" fill="#ffbc5c">13<tspan dx="1">*</tspan></tspan><tspan x="204">.</tspan><tspan x="252">.</tspan><tspan x="300">.</tspan><tspan x="359" fill="#ffbc5c">17<tspan dx="1">*</tspan></tspan><tspan x="396">.</tspan><tspan x="455" fill="#ffbc5c">19<tspan dx="1">*</tspan></tspan><tspan x="492">.</tspan></text>
+      <text y="164"><tspan x="60">.</tspan><tspan x="108">.</tspan><tspan x="156" fill="#eef5fb">23</tspan><tspan x="204">.</tspan><tspan x="252">.</tspan><tspan x="300">.</tspan><tspan x="348">.</tspan><tspan x="396">.</tspan><tspan x="455" fill="#ffbc5c">29<tspan dx="1">*</tspan></tspan><tspan x="492">.</tspan></text>
+      <text y="186"><tspan x="71" fill="#ffbc5c">31<tspan dx="1">*</tspan></tspan><tspan x="108">.</tspan><tspan x="156">.</tspan><tspan x="204">.</tspan><tspan x="252">.</tspan><tspan x="300">.</tspan><tspan x="348" fill="#eef5fb">37</tspan><tspan x="396">.</tspan><tspan x="444">.</tspan><tspan x="492">.</tspan></text>
+      <text y="208"><tspan x="71" fill="#ffbc5c">41<tspan dx="1">*</tspan></tspan><tspan x="108">.</tspan><tspan x="167" fill="#ffbc5c">43<tspan dx="1">*</tspan></tspan><tspan x="204">.</tspan><tspan x="252">.</tspan><tspan x="300">.</tspan><tspan x="348" fill="#eef5fb">47</tspan><tspan x="396">.</tspan><tspan x="444">.</tspan><tspan x="492">.</tspan></text>
+      <text y="230"><tspan x="60">.</tspan><tspan x="108">.</tspan><tspan x="156" fill="#eef5fb">53</tspan><tspan x="204">.</tspan><tspan x="252">.</tspan><tspan x="300">.</tspan><tspan x="348">.</tspan><tspan x="396">.</tspan><tspan x="455" fill="#ffbc5c">59<tspan dx="1">*</tspan></tspan><tspan x="492">.</tspan></text>
+      <text y="252"><tspan x="71" fill="#ffbc5c">61<tspan dx="1">*</tspan></tspan><tspan x="108">.</tspan><tspan x="156">.</tspan><tspan x="204">.</tspan><tspan x="252">.</tspan><tspan x="300">.</tspan><tspan x="348" fill="#eef5fb">67</tspan><tspan x="396">.</tspan><tspan x="444">.</tspan><tspan x="492">.</tspan></text>
+      <text y="274"><tspan x="71" fill="#ffbc5c">71<tspan dx="1">*</tspan></tspan><tspan x="108">.</tspan><tspan x="167" fill="#ffbc5c">73<tspan dx="1">*</tspan></tspan><tspan x="204">.</tspan><tspan x="252">.</tspan><tspan x="300">.</tspan><tspan x="348">.</tspan><tspan x="396">.</tspan><tspan x="444" fill="#eef5fb">79</tspan><tspan x="492">.</tspan></text>
+      <text y="296"><tspan x="60">.</tspan><tspan x="108">.</tspan><tspan x="156" fill="#eef5fb">83</tspan><tspan x="204">.</tspan><tspan x="252">.</tspan><tspan x="300">.</tspan><tspan x="348">.</tspan><tspan x="396">.</tspan><tspan x="444" fill="#eef5fb">89</tspan><tspan x="492">.</tspan></text>
+      <text y="318"><tspan x="60">.</tspan><tspan x="108">.</tspan><tspan x="156">.</tspan><tspan x="204">.</tspan><tspan x="252">.</tspan><tspan x="300">.</tspan><tspan x="348" fill="#eef5fb">97</tspan><tspan x="396">.</tspan><tspan x="444">.</tspan><tspan x="492">.</tspan></text>
+    </g>
+    <text x="36" y="374" fill="#b9c9d8">Prime count<tspan x="295" fill="#68d5be">25</tspan></text>
+    <text x="36" y="400" fill="#b9c9d8">100th prime<tspan x="295" fill="#68d5be">541</tspan></text>
+    <text x="36" y="426" fill="#b9c9d8">Neighbors of 1000<tspan x="295" fill="#68d5be">997 and 1009</tspan></text>
+    <text x="36" y="452" fill="#b9c9d8">2^127 - 1 is prime<tspan x="295" fill="#68d5be">true</tspan></text>
+  </g>
+</svg>

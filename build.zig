@@ -2,15 +2,27 @@ const std = @import("std");
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
     const primes = b.addModule("prime", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
-        .optimize = b.standardOptimizeOption(.{}),
+        .optimize = optimize,
     });
 
     const tests = b.addTest(.{ .root_module = primes });
     const run_tests = b.addRunArtifact(tests);
     b.step("test", "Run the primality tests").dependOn(&run_tests.step);
+
+    const demo = b.addExecutable(.{
+        .name = "prime-demo",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/demo.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    demo.root_module.addImport("prime", primes);
+    b.step("demo", "Show primes and twin pairs through 100").dependOn(&b.addRunArtifact(demo).step);
 
     // Let this private copy inherit fast mode from the benchmark.
     const bench = b.addExecutable(.{
