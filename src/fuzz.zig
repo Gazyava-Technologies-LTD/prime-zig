@@ -55,6 +55,29 @@ fn checkQueries(_: void, smith: *std.testing.Smith) !void {
     try expectEqual(trialPrime(start) and
         (trialPrime(start -| 2) or trialPrime(@as(u32, start) + 2)), prime.isTwinPrime(start));
 
+    const small: u8 = @truncate(start);
+    const n: u32 = small;
+    var factors: usize = 0;
+    var remaining = n;
+    var d: u32 = 2;
+    while (d <= remaining) : (d += 1) {
+        if (remaining % d != 0) continue;
+        factors += 1;
+        while (remaining % d == 0) remaining /= d;
+    }
+    try expectEqual(factors == 1, prime.isPrimePower(small));
+    try expectEqual(trialPrime(n) and trialPrime((n -| 1) / 2), prime.isSafePrime(small));
+    try expectEqual(trialPrime(n) and trialPrime(n * 2 + 1), prime.isSophieGermainPrime(n).?);
+    try expectEqual(trialPrime(n) and @popCount(n + 1) == 1, prime.isMersennePrime(small));
+    const pal = n < 10 or (if (n < 100) n / 10 == n % 10 else n / 100 == n % 10);
+    try expectEqual(trialPrime(n) and pal, prime.isPalindromePrime(small));
+    var below = n;
+    while (below > 1 and !trialPrime(below)) below -= 1;
+    var above = n + 1;
+    while (above < 256 and !trialPrime(above)) above += 1;
+    const gap: ?u8 = if (below < 2 or above > 255) null else @intCast(above - below);
+    try expectEqual(gap, prime.primeGap(small));
+
     // Multiplying two nontrivial odd factors gives a known composite
     // without depending on another implementation of wide primality.
     const a = @max(3, smith.value(u64) | 1);
