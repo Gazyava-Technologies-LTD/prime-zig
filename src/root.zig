@@ -1,4 +1,4 @@
-//! Exact primality testing and prime searches for unsigned integers up to u128.
+//! Primality tests and prime searches for unsigned integers up to u128.
 const std = @import("std");
 const Montgomery = @import("montgomery.zig").Montgomery;
 
@@ -31,6 +31,20 @@ pub fn isPrime(value: anytype) bool {
     const mod = Montgomery(u128).init(n);
     if (!passesBases(mod, &bases)) return false;
     return n < first_pseudoprime or pocklington(mod);
+}
+
+/// Tests primality with random Miller-Rabin bases from std.crypto.random.
+/// A fixed composite passes with probability at most 4^(-rounds) given
+/// independent uniform bases. Zero rounds requests the exact test.
+pub fn isProbPrime(value: anytype, rounds: usize) bool {
+    const n: Input(@TypeOf(value)) = value;
+    if (rounds == 0) return isPrime(n);
+    if (trialDivision(n)) |result| return result;
+
+    const random = std.crypto.random;
+    if (n <= std.math.maxInt(u32)) return randomRounds(Montgomery(u32).init(@intCast(n)), rounds, random);
+    if (n <= std.math.maxInt(u64)) return randomRounds(Montgomery(u64).init(@intCast(n)), rounds, random);
+    return randomRounds(Montgomery(u128).init(n), rounds, random);
 }
 
 fn trialDivision(n: u128) ?bool {
@@ -70,6 +84,14 @@ pub fn prevPrime(n: anytype) ?Input(@TypeOf(n)) {
 
 fn passesBases(mod: anytype, witnesses: []const u32) bool {
     for (witnesses) |base| {
+        if (!millerRabin(mod, base)) return false;
+    }
+    return true;
+}
+
+fn randomRounds(mod: anytype, rounds: usize, random: std.Random) bool {
+    for (0..rounds) |_| {
+        const base = random.intRangeAtMost(@TypeOf(mod.n), 2, mod.n - 2);
         if (!millerRabin(mod, base)) return false;
     }
     return true;
@@ -257,4 +279,29 @@ test "nonstandard unsigned integer widths" {
     try std.testing.expectEqual(@as(?u2, 2), prevPrime(@as(u2, 3)));
     try std.testing.expectEqual(@as(?u7, 127), nextPrime(@as(u7, 120)));
     try std.testing.expect(isPrime(@as(u65, (1 << 64) + 13)));
+}
+
+test "probable prime checks handle small inputs and never reject primes" {
+    for (0..256) |i| {
+        const n: u8 = @intCast(i);
+        try std.testing.expectEqual(isPrime(n), isProbPrime(n, 1));
+    }
+    try std.testing.expect(isProbPrime(@as(u16, 65_521), 1));
+    try std.testing.expect(isProbPrime(@as(u32, (1 << 32) - 5), 4));
+    try std.testing.expect(isProbPrime(@as(u64, (1 << 64) - 59), 8));
+    try std.testing.expect(isProbPrime((1 << 128) - 159, 16));
+    try std.testing.expect(!isProbPrime(std.math.maxInt(u128), 8));
+}
+
+test "zero rounds requests exact primality" {
+    try std.testing.expect(!isProbPrime(first_pseudoprime, 0));
+    try std.testing.expect(isProbPrime((1 << 89) - 1, 0));
+}
+
+test "seeded random rounds reject strong pseudoprimes" {
+    var prng = std.Random.DefaultPrng.init(42);
+    const random = prng.random();
+    try std.testing.expect(!randomRounds(Montgomery(u32).init(3_215_031_751), 16, random));
+    try std.testing.expect(!randomRounds(Montgomery(u64).init(3_825_123_056_546_413_051), 16, random));
+    try std.testing.expect(!randomRounds(Montgomery(u128).init(first_pseudoprime), 16, random));
 }

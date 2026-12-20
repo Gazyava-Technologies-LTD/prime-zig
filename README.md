@@ -1,13 +1,14 @@
 # u128-zig
 
-A Zig 0.15.2 library for exact primality testing and prime searches.
-It needs no allocator, random source, or external dependencies.
+A Zig 0.15.2 library for exact and probabilistic primality testing and prime
+searches. It needs no allocator or external dependencies.
 The input type `T` can be any unsigned integer up to `u128`. Searches preserve
 that type. Integer literals default to `u128`.
 
 | Function | Result |
 | --- | --- |
 | `isPrime(n: T) bool` | Whether `n` is prime. Both 0 and 1 return `false`. |
+| `isProbPrime(n: T, rounds: usize) bool` | Whether `n` passes a probabilistic primality test. Zero rounds calls `isPrime`. |
 | `nextPrime(n: T) ?T` | The smallest prime greater than `n`, or `null` if none fits. |
 | `prevPrime(n: T) ?T` | The largest prime less than `n`, or `null` when `n <= 2`. |
 
@@ -17,6 +18,7 @@ const prime = @import("prime");
 
 test "check a u128" {
     try std.testing.expect(prime.isPrime((1 << 127) - 1));
+    try std.testing.expect(prime.isProbPrime((1 << 128) - 159, 16));
     try std.testing.expect(!prime.isPrime((1 << 128) - 1));
     try std.testing.expectEqual(@as(?u128, 101), prime.nextPrime(97));
     try std.testing.expectEqual(@as(?u128, 89), prime.prevPrime(97));
@@ -42,7 +44,21 @@ const prime = b.dependency("prime", .{ .target = target, .optimize = optimize })
 exe.root_module.addImport("prime", prime.module("prime"));
 ```
 
-## How it works
+## Choosing a test
+
+Use `isPrime` for an exact result. Both searches call it, so they also
+return proven primes. None of these functions needs randomness.
+
+Use `isProbPrime` to skip the potentially expensive proof for large
+candidates. After checking small divisors, it draws a fresh Miller–Rabin
+base from `2...n-2` with `std.crypto.random` for each round. It stops at
+the first witness that proves the number composite. A prime always passes.
+For a fixed composite and independent uniform bases, the
+[false positive probability](https://cs.uwaterloo.ca/~eblais/cs365/w25/probabilistic)
+is at most `4^(-rounds)`, or `2^-32` for 16 rounds. Passing zero rounds
+selects the exact test.
+
+## How the exact test works
 
 Small prime divisors are checked first. The checker uses 32-, 64-, or
 128-bit arithmetic according to the value of the input. For values that
