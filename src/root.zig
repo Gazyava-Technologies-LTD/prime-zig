@@ -245,7 +245,7 @@ pub fn PrimeIterator(comptime T: type) type {
         }
 
         /// Returns the next prime, or `null` once the range is exhausted.
-        pub fn next(self: *@This()) ?T {
+        pub inline fn next(self: *@This()) ?T {
             return @intCast(self.sieve.next() orelse return null);
         }
     };

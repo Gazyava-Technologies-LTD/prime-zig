@@ -76,8 +76,12 @@ pub fn count(start: u128, end: u128) u128 {
     return total;
 }
 
-pub fn next(self: *Sieve) ?u128 {
-    if (self.two and !self.reverse) {
+pub inline fn next(self: *Sieve) ?u128 {
+    return if (self.reverse) self.take(true) else self.take(false);
+}
+
+inline fn take(self: *Sieve, comptime descending: bool) ?u128 {
+    if (self.two and !descending) {
         self.two = false;
         return 2;
     }
@@ -90,15 +94,19 @@ pub fn next(self: *Sieve) ?u128 {
                 return 2;
             } else return null;
         }
-        const index = if (self.reverse) self.used - 1 - self.index else self.index;
+        const index = if (descending) self.used - 1 - self.index else self.index;
         const word = &self.words[index];
         if (word.* == 0) {
             self.index += 1;
             continue;
         }
-        const bit: u6 = @intCast(if (self.reverse) 63 - @clz(word.*) else @ctz(word.*));
+        const bit: u6 = @intCast(if (descending) 63 - @clz(word.*) else @ctz(word.*));
         const offset = index * 64 + bit;
-        word.* &= ~(@as(u64, 1) << bit);
+        if (descending) {
+            word.* &= ~(@as(u64, 1) << bit);
+        } else {
+            word.* &= word.* - 1;
+        }
         const n = self.low + 2 * offset;
         if (n <= std.math.maxInt(u32) or isPrime(n)) return n;
     }
