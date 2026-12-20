@@ -38,18 +38,24 @@ For a batch of commits, Linux checks formatting and runs tests on each earlier r
 | macOS | ARM64 (Apple silicon) | `macos-26` |
 | macOS | x86-64 (Intel) | `macos-26-intel` |
 
+## Releases
+
+The [release workflow](.github/workflows/release.yml) runs when a version tag such as `v0.0.1` is pushed. The tag must match the version in `build.zig.zon`. The workflow runs the native checks, verifies the package and publishes a [GitHub Release](https://github.com/Gazyava-Technologies-LTD/prime-zig/releases) with the tag annotation as its release notes.
+
+Each release includes the Zig source package, a separate archive of the searchable API reference and `SHA256SUMS`. To browse the downloaded reference, extract the docs archive and serve its `docs` directory with the HTTP server command above in place of `zig-out/docs`.
+
 ## Add prime-zig to a project
 
 From the directory containing your application's `build.zig.zon`, fetch a pinned revision.
 
 ```sh
-zig fetch --save=prime https://github.com/Gazyava-Technologies-LTD/prime-zig/archive/54874d8cd4c3fc2eaf0e745676aab86ee25be1d7.tar.gz
+zig fetch --save=prime https://github.com/Gazyava-Technologies-LTD/prime-zig/releases/download/v0.0.1/prime-zig-v0.0.1.tar.gz
 ```
 
 If Zig reports `TooManyHttpRedirects`, download the archive first. Keep it with your project while the dependency URL points to the local file.
 
 ```sh
-curl -fL https://github.com/Gazyava-Technologies-LTD/prime-zig/archive/54874d8cd4c3fc2eaf0e745676aab86ee25be1d7.tar.gz -o prime-zig.tar.gz
+curl -fL https://github.com/Gazyava-Technologies-LTD/prime-zig/releases/download/v0.0.1/prime-zig-v0.0.1.tar.gz -o prime-zig.tar.gz
 zig fetch --save=prime ./prime-zig.tar.gz
 ```
 
