@@ -1,4 +1,4 @@
-//! Exact primality testing for unsigned 128-bit integers.
+//! Exact primality testing and prime searches for unsigned 128-bit integers.
 const std = @import("std");
 const Montgomery = @import("montgomery.zig");
 
@@ -24,6 +24,26 @@ pub fn isPrime(n: u128) bool {
         if (!millerRabin(mod, base, d, s)) return false;
     }
     return n < first_pseudoprime or pocklington(mod);
+}
+
+/// Returns the least prime strictly greater than n, or null if none fits.
+pub fn nextPrime(n: u128) ?u128 {
+    if (n < 2) return 2;
+    var candidate = n;
+    while (candidate < std.math.maxInt(u128)) {
+        candidate = (candidate + 1) | 1;
+        if (isPrime(candidate)) return candidate;
+    }
+    return null;
+}
+
+/// Returns the greatest prime strictly less than n, or null if n <= 2.
+pub fn prevPrime(n: u128) ?u128 {
+    if (n <= 2) return null;
+    if (n == 3) return 2;
+    var candidate = (n - 2) | 1;
+    while (!isPrime(candidate)) candidate -= 2;
+    return candidate;
 }
 
 // n - 1 = d * 2^s with d odd.
@@ -155,4 +175,28 @@ test "wide composites including a prime square and the u128 maximum" {
         1 << 127,
         std.math.maxInt(u128),
     }) |n| try std.testing.expect(!isPrime(n));
+}
+
+test "neighboring primes exclude the input and handle the prime 2" {
+    const expectEqual = std.testing.expectEqual;
+    try expectEqual(@as(?u128, 2), nextPrime(0));
+    try expectEqual(@as(?u128, 2), nextPrime(1));
+    try expectEqual(@as(?u128, 3), nextPrime(2));
+    try expectEqual(@as(?u128, 5), nextPrime(4));
+    try expectEqual(@as(?u128, 101), nextPrime(97));
+    try expectEqual(@as(?u128, null), prevPrime(0));
+    try expectEqual(@as(?u128, null), prevPrime(1));
+    try expectEqual(@as(?u128, null), prevPrime(2));
+    try expectEqual(@as(?u128, 2), prevPrime(3));
+    try expectEqual(@as(?u128, 3), prevPrime(4));
+    try expectEqual(@as(?u128, 89), prevPrime(97));
+}
+
+test "prime searches stop at the u128 boundary" {
+    const max = std.math.maxInt(u128);
+    const largest = (1 << 128) - 159;
+    try std.testing.expectEqual(@as(?u128, largest), prevPrime(max));
+    try std.testing.expectEqual(@as(?u128, largest), nextPrime(largest - 1));
+    try std.testing.expect(nextPrime(largest) == null);
+    try std.testing.expect(nextPrime(max) == null);
 }

@@ -1,8 +1,13 @@
 # u128-zig
 
-A Zig 0.15.2 library with one public function, `prime.isPrime(n: u128) bool`.
-It gives an exact answer across the full `u128` range, including `false` for 0 and 1.
+A Zig 0.15.2 library for exact primality testing and prime searches.
 It needs no allocator, random source, or external dependencies.
+
+| Function | Result |
+| --- | --- |
+| `isPrime(n: u128) bool` | Whether `n` is prime. Both 0 and 1 return `false`. |
+| `nextPrime(n: u128) ?u128` | The smallest prime greater than `n`, or `null` if none fits. |
+| `prevPrime(n: u128) ?u128` | The largest prime less than `n`, or `null` when `n <= 2`. |
 
 ```zig
 const std = @import("std");
@@ -11,6 +16,8 @@ const prime = @import("prime");
 test "check a u128" {
     try std.testing.expect(prime.isPrime((1 << 127) - 1));
     try std.testing.expect(!prime.isPrime((1 << 128) - 1));
+    try std.testing.expectEqual(@as(?u128, 101), prime.nextPrime(97));
+    try std.testing.expectEqual(@as(?u128, 89), prime.prevPrime(97));
 }
 ```
 
