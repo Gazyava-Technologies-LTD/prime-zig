@@ -1,6 +1,6 @@
-# u128-zig
+# prime-zig
 
-A Zig 0.15.2 library for exact and probabilistic primality testing and prime
+A Zig 0.17.1 library for exact and probabilistic primality testing and prime
 searches. It needs no allocator or external dependencies.
 The input type `T` can be any unsigned integer up to `u128`. Searches preserve
 that type. Integer literals default to `u128`.
@@ -33,7 +33,7 @@ For a local checkout next to your project, add this entry inside
 `.dependencies` in your `build.zig.zon`.
 
 ```zig
-.prime = .{ .path = "../u128-zig" },
+.prime = .{ .path = "../prime-zig" },
 ```
 
 In `build.zig`, import the module into your executable using your existing
@@ -51,7 +51,7 @@ return proven primes. None of these functions needs randomness.
 
 Use `isProbPrime` to skip the potentially expensive proof for large
 candidates. After checking small divisors, it draws a fresh Miller–Rabin
-base from `2...n-2` with `std.crypto.random` for each round. It stops at
+base from `2...n-2` with `std.Random.IoSource` for each round. It stops at
 the first witness that proves the number composite. A prime always passes.
 For a fixed composite and independent uniform bases, the
 [false positive probability](https://cs.uwaterloo.ca/~eblais/cs365/w25/probabilistic)
@@ -75,6 +75,6 @@ release build for workloads with many large inputs.
 
 ## Tests
 
-Run `zig build test` or `zig build test -Doptimize=ReleaseFast` from this
+Run `zig build test` or `zig build test -Doptimize=fast` from this
 directory. Tests cover a small sieve, strong pseudoprimes, full-width
 arithmetic, and primes and composites near the upper limit.

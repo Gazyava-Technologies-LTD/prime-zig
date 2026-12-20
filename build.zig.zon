@@ -1,7 +1,7 @@
 .{
-    .name = .u128_zig,
+    .name = .prime,
     .version = "0.0.1",
-    .minimum_zig_version = "0.15.2",
+    .minimum_zig_version = "0.17.1",
     .paths = .{ "build.zig", "build.zig.zon", "src", "LICENSE", "README.md" },
-    .fingerprint = 0xfa846dfd5e9d46f4,
+    .fingerprint = 0x544b0f57ef51d083,
 }

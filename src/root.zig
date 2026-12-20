@@ -33,7 +33,7 @@ pub fn isPrime(value: anytype) bool {
     return n < first_pseudoprime or pocklington(mod);
 }
 
-/// Tests primality with random Miller-Rabin bases from std.crypto.random.
+/// Tests primality with random Miller-Rabin bases.
 /// A fixed composite passes with probability at most 4^(-rounds) given
 /// independent uniform bases. Zero rounds requests the exact test.
 pub fn isProbPrime(value: anytype, rounds: usize) bool {
@@ -41,7 +41,9 @@ pub fn isProbPrime(value: anytype, rounds: usize) bool {
     if (rounds == 0) return isPrime(n);
     if (trialDivision(n)) |result| return result;
 
-    const random = std.crypto.random;
+    var threaded: std.Io.Threaded = .init_single_threaded;
+    const source: std.Random.IoSource = .{ .io = threaded.io() };
+    const random = source.interface();
     if (n <= std.math.maxInt(u32)) return randomRounds(Montgomery(u32).init(@intCast(n)), rounds, random);
     if (n <= std.math.maxInt(u64)) return randomRounds(Montgomery(u64).init(@intCast(n)), rounds, random);
     return randomRounds(Montgomery(u128).init(n), rounds, random);
@@ -182,7 +184,7 @@ fn splitOddComposite(n: u128) u128 {
 }
 
 test "agrees with a sieve for 0 through 9999" {
-    var sieve = [_]bool{true} ** 10_000;
+    var sieve: [10_000]bool = @splat(true);
     sieve[0] = false;
     sieve[1] = false;
     for (2..100) |p| {

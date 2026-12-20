@@ -4,7 +4,7 @@ const std = @import("std");
 
 pub fn Montgomery(comptime T: type) type {
     const bits = @bitSizeOf(T);
-    const Wide = std.meta.Int(.unsigned, 2 * bits);
+    const Wide = @Int(.unsigned, 2 * bits);
     return struct {
         const Self = @This();
 
