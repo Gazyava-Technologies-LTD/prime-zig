@@ -75,22 +75,32 @@ pub fn build(b: *std.Build) void {
     const demo_tests = b.addTest(.{ .root_module = demo.root_module });
     test_step.dependOn(&b.addRunArtifact(demo_tests).step);
 
-    // Let this private copy inherit fast mode from the benchmark.
-    const bench = b.addExecutable(.{
-        .name = "prime-bench",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("examples/bench.zig"),
-            .target = target,
-            .optimize = .fast,
-        }),
-    });
-    bench.root_module.addImport("prime", b.createModule(.{
-        .root_source_file = b.path("src/root.zig"),
-    }));
-    b.step("bench", "Benchmark prime queries in fast mode").dependOn(&b.addRunArtifact(bench).step);
-
     const check = b.step("check", "Type-check the tests, demo and benchmarks");
     check.dependOn(&tests.step);
     check.dependOn(&demo.step);
-    check.dependOn(&bench.step);
+    for ([_]bool{ false, true }) |gmp| {
+        const name = if (gmp) "bench-gmp" else "bench";
+        const bench = b.addExecutable(.{
+            .name = name,
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("examples/bench.zig"),
+                .target = target,
+                .optimize = .fast,
+            }),
+        });
+        bench.root_module.addImport("support", b.createModule(.{
+            .root_source_file = b.path("src/benchmark.zig"),
+        }));
+        const options = b.addOptions();
+        options.addOption(bool, "gmp", gmp);
+        bench.root_module.addOptions("config", options);
+        if (gmp) {
+            bench.root_module.linkSystemLibrary("gmp", .{});
+            bench.root_module.link_libc = true;
+            bench.root_module.addCSourceFile(.{ .file = b.path("examples/gmp.c") });
+        } else check.dependOn(&bench.step);
+        const run = b.addRunArtifact(bench);
+        run.addPassthruArgs();
+        b.step(name, if (gmp) "Compare with GMP" else "Benchmark in fast mode").dependOn(&run.step);
+    }
 }
