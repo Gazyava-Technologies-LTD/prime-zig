@@ -67,7 +67,7 @@ pub fn isSafePrime(value: anytype) bool {
     return n >= 5 and isPrime((n - 1) / 2) and isPrime(n);
 }
 
-/// Tests n and 2*n + 1. Returns null when 2*n + 1 exceeds the input width.
+/// Tests `n` and `2*n + 1`. Returns `null` when `2*n + 1` exceeds the input width.
 pub fn isSophieGermainPrime(value: anytype) ?bool {
     const T = Input(@TypeOf(value));
     const n: u128 = @as(T, value);

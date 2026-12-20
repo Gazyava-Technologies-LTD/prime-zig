@@ -27,3 +27,17 @@ The [range iterator](../src/sieve.zig) handles 2 separately. A 2 KiB window stor
 Every composite `u32` has a factor no larger than 65,535. Below that input limit the sieve is conclusive and `primeCount` can count set bits directly. Above it, the iterator verifies survivors with `isPrime`. Use short ranges for large `u128` values because these checks can require individual primality proofs.
 
 The iterator calculates multiples as offsets within a window. Even at `maxInt(u128)`, it can finish the last window without representing a value past the endpoint.
+
+## Reusing windows
+
+Reverse traversal starts at the greatest odd value in the range. Each refill uses the same marking loop as forward traversal and consumes the highest remaining set bit first. The iterator yields 2 last when present. A reset discards the current window and retains base primes whenever the previous sieve covers the new upper bound.
+
+For a run of at least 64 consecutive batch inputs, one range traversal fills the corresponding output slice. Other entries use the individual predicate. Summation always visits the primes in order with a 256-bit accumulator. Even the sum of every unsigned 128-bit integer fits.
+
+On targets with AVX-512 VPOPCNTDQ, the count reduction loads eight words at a time. A scalar loop handles the tail and other targets. The native parallel counter partitions inclusive ranges into disjoint jobs, keeping the final remainder on the caller. Every worker owns its own fixed-size sieve.
+
+## Bounded lookups and powers
+
+The compile-time lookup table stores one composite bit for every integer from 0 through the limit. The largest supported table is 513 bytes. Generation stops at 4,096 to bound compiler work.
+
+A prime counts as its own first power. For odd composites, an integer binary search tests roots with prime exponents. Every exponent above one has a prime divisor. When an exact root exists, the root itself must be a prime power. Checked multiplication stops when a candidate exceeds the target or overflows.
