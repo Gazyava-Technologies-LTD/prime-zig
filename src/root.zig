@@ -53,6 +53,83 @@ pub fn isTwinPrime(value: anytype) bool {
     return isPrime(n - 2) or (n <= std.math.maxInt(u128) - 2 and isPrime(n + 2));
 }
 
+/// Distance from the greatest prime <= n to the next prime. Returns null
+/// below 2 or when the upper neighbor does not fit the input type.
+pub fn primeGap(n: anytype) ?Input(@TypeOf(n)) {
+    const upper = nextPrime(n) orelse return null;
+    const lower = if (isPrime(n)) n else prevPrime(n) orelse return null;
+    return upper - lower;
+}
+
+/// Tests whether n and (n - 1) / 2 are both prime.
+pub fn isSafePrime(value: anytype) bool {
+    const n: u128 = @as(Input(@TypeOf(value)), value);
+    return n >= 5 and isPrime((n - 1) / 2) and isPrime(n);
+}
+
+/// Tests n and 2*n + 1. Returns null when 2*n + 1 exceeds the input width.
+pub fn isSophieGermainPrime(value: anytype) ?bool {
+    const T = Input(@TypeOf(value));
+    const n: u128 = @as(T, value);
+    if (@bitSizeOf(T) == 0 or n > std.math.maxInt(T) / 2) return null;
+    return isPrime(n) and isPrime(2 * n + 1);
+}
+
+/// Tests whether n is a prime of the form 2^p - 1.
+pub fn isMersennePrime(value: anytype) bool {
+    const n: u128 = @as(Input(@TypeOf(value)), value);
+    return n & (n +% 1) == 0 and isPrime(n);
+}
+
+/// Tests whether n is p^k for a prime p and k >= 1.
+pub fn isPrimePower(value: anytype) bool {
+    const n: u128 = @as(Input(@TypeOf(value)), value);
+    if (n < 2) return false;
+    if (n & 1 == 0) return @popCount(n) == 1;
+    if (isPrime(n)) return true;
+
+    // Search only prime exponents. An exact kth root is a prime power
+    // iff n is, and is strictly smaller. Never round through floating point.
+    const bits: usize = 128 - @clz(n);
+    for (2..bits) |k| {
+        if (!isPrime(k)) continue;
+        var lo: u128 = 2;
+        var hi = @as(u128, 1) << @intCast((bits + k - 1) / k);
+        while (lo <= hi) {
+            const mid = (lo + hi) / 2;
+            var power: u128 = 1;
+            for (0..k) |_| {
+                const product = @mulWithOverflow(power, mid);
+                if (product[1] != 0 or product[0] > n) break;
+                power = product[0];
+            } else {
+                if (power == n) return isPrimePower(mid);
+                lo = mid + 1;
+                continue;
+            }
+            hi = mid - 1;
+        }
+    }
+    return false;
+}
+
+/// Tests whether n is prime and reads the same backwards in decimal.
+pub fn isPalindromePrime(value: anytype) bool {
+    const n: u128 = @as(Input(@TypeOf(value)), value);
+    var left = n;
+    var right: u256 = 0;
+    while (left != 0) : (left /= 10) right = right * 10 + left % 10;
+    return right == n and isPrime(n);
+}
+
+/// Sums primes in the inclusive range, returning zero for reversed bounds.
+pub fn sumPrimes(start: anytype, end: anytype) u256 {
+    var it = primeIterator(start, end);
+    var sum: u256 = 0;
+    while (it.next()) |p| sum += p;
+    return sum;
+}
+
 /// Tests primality with random Miller-Rabin bases.
 /// A fixed composite passes with probability at most `4^(-rounds)` given
 /// independent uniform bases. A prime always passes.
@@ -483,4 +560,30 @@ test "constant expressions use the public API without a caller quota" {
 
 test {
     _ = @import("fuzz.zig");
+}
+
+test "gaps, related primes and fixed-width limits" {
+    const expect = std.testing.expect;
+    try expect(primeGap(1) == null and primeGap(2) == 1);
+    try expect(primeGap(7) == 4 and primeGap(9) == 4);
+    try expect(primeGap(@as(u8, 251)) == null);
+    try expect(isSafePrime(23) and !isSafePrime(13));
+    try expect(isSophieGermainPrime(11).? and !isSophieGermainPrime(7).?);
+    try expect(isSophieGermainPrime(@as(u8, 131)) == null);
+    try expect(isSophieGermainPrime(std.math.maxInt(u128)) == null);
+    try expect(isMersennePrime(127) and !isMersennePrime(2047));
+    try expect(!isMersennePrime(std.math.maxInt(u128)));
+    try expect(isPalindromePrime(131) and !isPalindromePrime(121));
+    try expect(!isPalindromePrime(std.math.maxInt(u128)));
+}
+
+test "prime powers and exact wide sums" {
+    const p = (1 << 64) - 59;
+    for ([_]u128{ 2, 27, 81, 729, 1 << 127, p * p, 97 }) |n| try std.testing.expect(isPrimePower(n));
+    for ([_]u128{ 0, 1, 6, 36, 45, p * p - 1, std.math.maxInt(u128) }) |n| try std.testing.expect(!isPrimePower(n));
+    try std.testing.expectEqual(17, sumPrimes(1, 10));
+    try std.testing.expectEqual(0, sumPrimes(11, 10));
+    const last = (1 << 128) - 159;
+    const before = prevPrime(last).?;
+    try std.testing.expectEqual(@as(u256, last) + before, sumPrimes(before, last));
 }
