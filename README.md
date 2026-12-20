@@ -61,6 +61,7 @@ width. Untyped integer literals default to `u128`.
 | `prevPrime(n: T) ?T` | The largest prime **less than** `n`, or `null` when `n <= 2`. |
 | `primeIterator(start, end)` | An ascending iterator over primes in the inclusive range. |
 | `primeCount(start, end)` | The number of primes in that same range, or zero for a reversed range. |
+| `nthPrime(n: T) ?T` | The one-based nth prime, or `null` if `n == 0` or the prime exceeds `T`. |
 
 ## Use cases
 
@@ -85,6 +86,19 @@ test "list primes from 11 through 19" {
 The segmented sieve uses a 4 KiB table of base candidates and a 2 KiB
 window covering up to 32,768 integers. Above the `u32` range, it calls
 `isPrime` on surviving candidates to keep results exact.
+
+### Look up a prime by position
+
+`nthPrime` enumerates from 2. Use a single iterator for consecutive
+positions to avoid repeating the search.
+
+```zig
+test "the hundredth prime" {
+    const p = prime.nthPrime(100).?;
+    try std.testing.expectEqual(541, p);
+    try std.testing.expectEqual(100, prime.primeCount(2, p));
+}
+```
 
 ### Choose a prime table size
 

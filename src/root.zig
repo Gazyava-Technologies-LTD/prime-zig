@@ -108,6 +108,24 @@ pub fn primeCount(start: anytype, end: anytype) Input(@TypeOf(start, end)) {
     return @intCast(Sieve.count(@as(T, start), @as(T, end)));
 }
 
+/// Returns the one-based nth prime, or null for zero or a result outside T.
+pub fn nthPrime(index: anytype) ?Input(@TypeOf(index)) {
+    const T = Input(@TypeOf(index));
+    if (@bitSizeOf(T) < 2) return null;
+    var left: T = index;
+    const max = std.math.maxInt(T);
+    // At most 2 and the odd numbers from 3 through max can be prime.
+    if (left == 0 or left > max / 2 + 1) return null;
+    if (left == 1) return 2;
+
+    var it = primeIterator(@as(T, 2), @as(T, max));
+    while (it.next()) |p| {
+        left -= 1;
+        if (left == 0) return p;
+    }
+    return null;
+}
+
 fn passesBases(mod: anytype, witnesses: []const u32) bool {
     for (witnesses) |base| {
         if (!millerRabin(mod, base)) return false;
@@ -381,4 +399,16 @@ test "counts agree with exact checks across the u32 limit" {
     var expected: u64 = 0;
     for (0..400) |i| expected += @intFromBool(isPrime(@as(u64, start) + i));
     try std.testing.expectEqual(expected, primeCount(start, start + 399));
+}
+
+test "one-based prime indices respect the result width" {
+    try std.testing.expect(nthPrime(0) == null);
+    try std.testing.expectEqual(2, nthPrime(1).?);
+    try std.testing.expectEqual(3, nthPrime(2).?);
+    try std.testing.expectEqual(541, nthPrime(100).?);
+    try std.testing.expectEqual(104_729, nthPrime(10_000).?);
+    try std.testing.expectEqual(@as(?u8, 251), nthPrime(@as(u8, 54)));
+    try std.testing.expect(nthPrime(@as(u8, 55)) == null);
+    try std.testing.expect(nthPrime(@as(u1, 1)) == null);
+    try std.testing.expect(nthPrime(std.math.maxInt(u128)) == null);
 }
